@@ -105,7 +105,7 @@ body.away .scrub{opacity:0;transform:translateY(8px);pointer-events:none}
 .sheetset .it{padding:10px 16px;display:grid;gap:8px}
 .sheetset .it+.it{border-top:1px solid var(--line)}
 .sheetset label{font-size:13px;color:var(--soft);font-weight:600}
-.sheetset select{width:100%}
+.sheetset select{width:100%}.vrow{display:flex;gap:8px}.vrow select{flex:1}.vtest{flex:none;padding:0 14px;min-height:44px;border-radius:10px;background:var(--fill);color:var(--acc);font-weight:600}.sheetset label.vall{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink);font-size:14px}.vall input{width:18px;height:18px;margin:0}.vhint{margin:0;font-size:12px;line-height:1.35;color:var(--soft)}
 .sheetset .seg{margin:0}
 .sheetset .seg.four{grid-template-columns:repeat(4,1fr)}
 .up{display:flex;align-items:center;gap:10px;color:var(--acc);font-weight:600;padding:12px 16px;cursor:pointer;min-height:44px}
@@ -162,7 +162,9 @@ body.away .scrub{opacity:0;transform:translateY(8px);pointer-events:none}
 </aside>
 
 <div class="pop sheetset" id="pop" hidden>
-  <div class="it"><label for="voice">Voice</label><select id="voice"></select></div>
+  <div class="it"><label for="voice">Voice</label><div class="vrow"><select id="voice"></select><button id="vTest" class="vtest" aria-label="Hear this voice">Test</button></div>
+    <label class="vall"><input type="checkbox" id="vAll"> Show all languages</label>
+    <p class="vhint" id="vHint">Downloaded a new voice in Settings? Fully close Safari (or this app) and reopen it so it shows up here. Siri voices and Personal Voice can't be used by web apps.</p></div>
   <div class="it"><label>Speed</label><div class="seg four" id="speeds"></div></div>
   <div class="it"><label>View</label><div class="seg"><button id="vPage" aria-pressed="true">Book page</button><button id="vText" aria-pressed="false">Text only</button></div></div>
   <div class="it" style="padding:0"><label class="up"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Open a PDF<input type="file" id="file" accept="application/pdf,.pdf"></label></div>
@@ -325,7 +327,7 @@ function deviceFrom(i){
   const end=sents[si][1];lit(sents[si][0],end,true);
   let text='',offs=[];for(let k=i;k<=end;k++){offs.push(text.length);text+=words[k].t+' '}
   const u=new SpeechSynthesisUtterance(text);
-  const v=voices.find(v=>'d:'+v.voiceURI===$('voice').value);if(v){u.voice=v;u.lang=v.lang}
+  const v=pickVoice();if(v){u.lang=v.lang;u.voice=v}
   u.rate=rate();let got=false;
   u.onstart=()=>{if(my===token)mark(i)};
   u.onboundary=e=>{if(my!==token||(e.name&&e.name!=='word'))return;got=true;let k=0;while(k+1<offs.length&&offs[k+1]<=e.charIndex)k++;mark(i+k)};
@@ -467,21 +469,45 @@ $('main').addEventListener('touchend',e=>{if(tx0===null)return;const dx=e.change
   if(Math.abs(dx)>60&&Math.abs(dy)<50)goPage(pi+(dx<0?1:-1),playing)},{passive:true});
 
 const CV=[['','Your Claude voice'],['buttery','Buttery'],['airy','Airy'],['glassy','Glassy'],['rounded','Rounded']];
+/* ---------- device voices ---------- */
+$('vAll').checked=!!st.get('vAll');
+const quality=v=>/premium/i.test(v.name+v.voiceURI)?3:/enhanced|neural|natural|online/i.test(v.name+v.voiceURI)?2:/google|samantha|aria|jenny|ava|zoe|evan|nathan|joelle|noelle|tom|serena|daniel|karen|moira|tessa/i.test(v.name)?1:0;
+const NOVELTY=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|rocko|sandy|shelley|eddy|flo|reed)\b/i;
+const bookLang=()=>(document.documentElement.lang||navigator.language||'en').slice(0,2).toLowerCase();
+const vid=v=>'d:'+[v.voiceURI,v.name,v.lang].join('\t');
+function pickVoice(){
+  if(!synth)return null;const val=$('voice').value||'';if(!val.startsWith('d:'))return null;
+  const fresh=synth.getVoices();const [uri,name,lang]=val.slice(2).split('\t');
+  return fresh.find(v=>v.voiceURI===uri&&v.name===name)||fresh.find(v=>v.name===name&&v.lang===lang)||fresh.find(v=>v.voiceURI===uri)||null;
+}
 function buildVoices(){
-  const sel=$('voice'),saved=st.get('voice');sel.innerHTML='';
-  if(tts){const g=document.createElement('optgroup');g.label='Claude voices';
-    CV.forEach(([v,n])=>{const o=document.createElement('option');o.value='c:'+v;o.textContent=n;g.appendChild(o)});sel.appendChild(g)}
-  if(voices.length){const g=document.createElement('optgroup');g.label=tts?'Device voices (robotic)':'Device voices';
-    voices.forEach(v=>{const o=document.createElement('option');o.value='d:'+v.voiceURI;o.textContent=v.name.replace(/^Microsoft |^Google /,'')+' ('+v.lang+')';g.appendChild(o)});sel.appendChild(g)}
-  if(saved&&[...sel.options].some(o=>o.value===saved))sel.value=saved;buildRange();
+  const sel=$('voice'),saved=st.get('voice'),all=$('vAll').checked,L=bookLang();sel.innerHTML='';
+  let list=voices.filter(v=>!NOVELTY.test(v.name));
+  const mine=list.filter(v=>v.lang.toLowerCase().startsWith(L));
+  const savedV=saved&&list.find(v=>vid(v)===saved);
+  if(!all&&mine.length){list=mine;if(savedV&&!list.includes(savedV))list=[savedV,...list]}
+  const label=v=>{const q=quality(v);return v.name.replace(/^Microsoft |^Google /,'').replace(/\s*\((Enhanced|Premium)\)/i,'')+(q===3?' · Premium':q===2?' · Enhanced':'')+(all||!mine.length?' ('+v.lang+')':'')};
+  const best=list.filter(v=>quality(v)>=2),rest=list.filter(v=>quality(v)<2);
+  [['Best quality',best],[best.length?'Standard':'Voices',rest]].forEach(([n,arr])=>{if(!arr.length)return;
+    const g=document.createElement('optgroup');g.label=n;
+    arr.forEach(v=>{const o=document.createElement('option');o.value=vid(v);o.textContent=label(v);g.appendChild(o)});sel.appendChild(g)});
+  if(saved&&[...sel.options].some(o=>o.value===saved))sel.value=saved;
+  else if(sel.options.length){sel.selectedIndex=0;st.set('voice',sel.value)}
+  buildRange();
 }
 function loadVoices(){
   if(!synth)return;const vs=synth.getVoices();if(!vs.length)return;
-  const lang=(navigator.language||'en').slice(0,2);
-  const rank=v=>(v.lang.startsWith(lang)?0:2)+(/natural|neural|premium|enhanced|google|samantha|aria|jenny/i.test(v.name)?0:1);
-  voices=vs.slice().sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));buildVoices();
+  const L=bookLang();
+  voices=vs.slice().sort((a,b)=>(a.lang.toLowerCase().startsWith(L)?0:1)-(b.lang.toLowerCase().startsWith(L)?0:1)||quality(b)-quality(a)||(b.localService?1:0)-(a.localService?1:0)||a.name.localeCompare(b.name));
+  buildVoices();
 }
-if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+if(synth){loadVoices();synth.addEventListener?synth.addEventListener('voiceschanged',loadVoices):(synth.onvoiceschanged=loadVoices);
+  // iOS Safari often fills the voice list late and never fires voiceschanged, so ask again a few times
+  let n=0,last=0;const poll=setInterval(()=>{const c=synth.getVoices().length;if(c!==last){last=c;loadVoices()}if(++n>=10)clearInterval(poll)},400);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadVoices()});}
+$('vAll').onchange=()=>{st.set('vAll',$('vAll').checked);buildVoices()};
+$('vTest').onclick=()=>{if(!synth)return;const v=pickVoice();const was=playing;if(was){halt();setPlaying(false)}synth.cancel();
+  const u=new SpeechSynthesisUtterance("Hi, this is how I'll sound reading your book.");if(v){u.lang=v.lang;u.voice=v}u.rate=rate();synth.speak(u)};
 const r0=+st.get('rate');speed=r0>0?r0:1;setSpeed(speed);
 if(st.get('view')==='text')view='text';
 $('vPage').setAttribute('aria-pressed',view==='page');$('vText').setAttribute('aria-pressed',view==='text');

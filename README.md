@@ -8,12 +8,16 @@ A read-aloud book reader for the web. Open any PDF and you see the real book pag
 - **Tap to start:** tap any word to start reading from there
 - **Text view:** switch to a clean text-only view for easier reading
 - **Contents and bookmarks:** jump through the book's table of contents, or bookmark pages
-- **Voices and speed:** pick any voice on your device and read at 0.75x to 2x
+- **Voices and speed:** pick any voice on your device (Enhanced and Premium voices are listed first, with a Test button) and read at 0.75x to 2x
 - **Remembers your spot:** picks up where you left off in each book (saved in your browser only)
 - **Works like an app:** add it to your home screen, and it opens offline after the first visit
 - **Private:** your PDFs never leave your device; nothing is uploaded anywhere
 
 Keyboard: `Space` play/pause, `←` / `→` previous/next page, `Esc` close panels. On a phone, swipe left or right to turn pages.
+
+## Better voices on iPhone, iPad and Mac
+
+Download a higher-quality voice in **Settings → Accessibility → Spoken Content → Voices** (pick one marked Enhanced or Premium). Then fully close Safari or the home-screen app and reopen it so the new voice appears in the reader's Voice menu. Siri voices and Personal Voice aren't available to web apps.
 
 ## Run it
 
