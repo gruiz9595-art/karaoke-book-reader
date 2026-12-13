@@ -9,6 +9,7 @@ A read-aloud book reader for the web. Open any PDF and you see the real book pag
 - **Text view:** switch to a clean text-only view for easier reading
 - **Contents and bookmarks:** jump through the book's table of contents, or bookmark pages
 - **Voices and speed:** pick any voice on your device (Enhanced and Premium voices are listed first, with a Test button) and read at 0.75x to 2x
+- **Library:** every PDF you open is saved on your device, so you can reopen it from the Library (top left) or remove it
 - **Remembers your spot:** picks up where you left off in each book (saved in your browser only)
 - **Works like an app:** add it to your home screen, and it opens offline after the first visit
 - **Private:** your PDFs never leave your device; nothing is uploaded anywhere
@@ -31,7 +32,7 @@ It's a single static page with no build step.
 - Plain HTML, CSS and JavaScript in `index.html`
 - [pdf.js](https://mozilla.github.io/pdf.js/) (loaded from cdnjs) to draw pages and find each word's position
 - The browser's built-in Web Speech API for the voice
-- `localStorage` for reading position, bookmarks, voice and speed
+- IndexedDB for the saved books (asks the browser to keep them), `localStorage` for reading position, bookmarks, voice and speed
 - `manifest.webmanifest` and `sw.js` make it installable and usable offline
 
 ## Publish on GitHub Pages

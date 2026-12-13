@@ -94,7 +94,7 @@ body.away .scrub{opacity:0;transform:translateY(8px);pointer-events:none}
 .row.cur b{color:var(--acc);font-weight:600}
 .row .x{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--soft)}
 .row .x:hover{background:var(--fill)}
-.empty{padding:32px 20px;color:var(--soft);text-align:center}
+.empty{padding:32px 20px;color:var(--soft);text-align:center}.seg.three{grid-template-columns:1fr 1fr 1fr}.libfoot{padding:14px 12px 4px;font-size:12px;line-height:1.4;color:var(--soft)}.libadd{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 12px 4px;padding:11px;border-radius:12px;background:var(--fill);color:var(--acc);font-weight:600;cursor:pointer;position:relative;overflow:hidden}.libadd input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .goto{display:flex;gap:8px;justify-content:center;margin-top:14px}
 .goto input,.sheetset select{font:16px -apple-system,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px}
 .goto input{width:6em;text-align:center}
@@ -123,6 +123,7 @@ body.away .scrub{opacity:0;transform:translateY(8px);pointer-events:none}
 
 <header class="top glass" id="top">
   <div class="l">
+    <button class="ib" id="libBtn" aria-label="Your library"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.6l3.8 1 -3.9 14.8-3.8-1z"/></svg></button>
     <button class="ib" id="tocBtn" aria-label="Contents and bookmarks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>
   </div>
   <div class="ttl"><b id="name">Alice's Adventures in Wonderland</b><span id="where">Sample · Page 1 of 2</span></div>
@@ -155,9 +156,9 @@ body.away .scrub{opacity:0;transform:translateY(8px);pointer-events:none}
 <div class="toast glass" id="note" hidden></div>
 
 <div class="scrim" id="scrim" hidden></div>
-<aside class="panel" id="panel" hidden aria-label="Contents and bookmarks">
+<aside class="panel" id="panel" hidden aria-label="Library, contents and bookmarks">
   <div class="ph"><h2 id="panelTitle">Contents</h2><button class="ib" id="closePanel" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="seg"><button id="tabC" aria-pressed="true">Contents</button><button id="tabB" aria-pressed="false">Bookmarks</button></div>
+  <div class="seg three"><button id="tabL" aria-pressed="false">Library</button><button id="tabC" aria-pressed="true">Contents</button><button id="tabB" aria-pressed="false">Bookmarks</button></div>
   <div class="list" id="list"></div>
 </aside>
 
@@ -409,9 +410,10 @@ function row(title,sub,n,curr,onGo,onX){
   return r;
 }
 function drawList(){
-  $('tabC').setAttribute('aria-pressed',tab==='c');$('tabB').setAttribute('aria-pressed',tab==='b');
-  $('panelTitle').textContent=tab==='c'?'Contents':'Bookmarks';
+  $('tabL').setAttribute('aria-pressed',tab==='l');$('tabC').setAttribute('aria-pressed',tab==='c');$('tabB').setAttribute('aria-pressed',tab==='b');
+  $('panelTitle').textContent=tab==='l'?'Library':tab==='c'?'Contents':'Bookmarks';
   const L=$('list');L.textContent='';
+  if(tab==='l'){drawLibrary(L);return}
   if(tab==='c'){
     if(!pdf){L.innerHTML='<div class="empty">Open a PDF to see its chapters here.</div>'}
     else if(!outline.length){const e=document.createElement('div');e.className='empty';e.textContent="This PDF doesn't include a chapter list. Jump to any page instead.";L.appendChild(e)}
@@ -426,7 +428,7 @@ function drawList(){
   }
 }
 $('tocBtn').onclick=()=>openPanel();$('closePanel').onclick=closeAll;$('scrim').onclick=closeAll;
-$('tabC').onclick=()=>{tab='c';drawList()};$('tabB').onclick=()=>{tab='b';drawList()};
+$('tabC').onclick=()=>{tab='c';drawList()};$('tabL').onclick=()=>{tab='l';drawList()};$('libBtn').onclick=()=>openPanel('l');$('tabB').onclick=()=>{tab='b';drawList()};
 $('setBtn').onclick=()=>{const o=$('pop').hidden;closeAll();if(o){$('pop').hidden=false;$('scrim').hidden=false;$('scrim').style.background='transparent'}};
 $('scrim').addEventListener('click',()=>$('scrim').style.background='');
 $('backBtn').onclick=()=>{$('backBtn').hidden=true;if(lastSpot!==null)goPage(lastSpot,playing);lastSpot=null};
@@ -515,7 +517,52 @@ $('vPage').setAttribute('aria-pressed',view==='page');$('vText').setAttribute('a
 $('sndSlot').hidden=true; // Claude voices only exist inside claude.ai; this app uses the device's own voices
 
 
-async function openPdf(file){
+/* ---------- library: books saved on this device (IndexedDB) ---------- */
+const DB=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{if(!window.indexedDB){rej(new Error('no idb'));return}
+  const r=indexedDB.open('karaoke-books',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('books'))d.createObjectStore('books',{keyPath:'id'})};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=(mode,fn)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('books',mode),os=t.objectStore('books');const q=fn(os);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
+  return{all:()=>tx('readonly',os=>os.getAll()).then(a=>a||[]),get:id=>tx('readonly',os=>os.get(id)),put:b=>tx('readwrite',os=>os.put(b)),del:id=>tx('readwrite',os=>os.delete(id))};
+})();
+let persisted=null;
+async function askPersist(){try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted();if(!persisted)persisted=await navigator.storage.persist()}}catch(e){}}
+const mb=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(n<1e7?1:0)+' MB';
+async function saveBook(file,title,pages){
+  try{const old=await DB.get(bookKey);const now=Date.now();
+    await DB.put({id:bookKey,name:file.name,title:title||file.name.replace(/\.pdf$/i,''),size:file.size,pages,added:old?old.added:now,opened:now,blob:old?old.blob:file});
+    if(!old){askPersist();toast('Saved to your library on this device')}
+  }catch(e){toast("Couldn't save this book to your library. Your device may be low on space.")}
+}
+async function openFromLibrary(id){
+  try{const b=await DB.get(id);if(!b){toast('That book is no longer in your library.');drawList();return}
+    const f=new File([b.blob],b.name,{type:'application/pdf'});closeAll();await openPdf(f,true)}catch(e){toast("Couldn't open that book.")}
+}
+async function deleteBook(b){
+  if(!confirm('Remove "'+b.title+'" from your library? This deletes the saved copy, its bookmarks and your place in it.'))return;
+  try{await DB.del(b.id);localStorage.removeItem('pos:'+b.id);localStorage.removeItem('bm:'+b.id);toast('Removed from your library')}catch(e){}
+  drawList();
+}
+async function drawLibrary(L){
+  const add=document.createElement('label');add.className='libadd';add.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add a PDF<input type="file" accept="application/pdf,.pdf">';
+  add.querySelector('input').onchange=e=>{closeAll();openPdf(e.target.files[0])};L.appendChild(add);
+  let books=[];try{books=await DB.all()}catch(e){const d=document.createElement('div');d.className='empty';d.textContent="This browser can't save books. Try Safari or Chrome, not a private window.";L.appendChild(d);return}
+  if(tab!=='l'||$('panel').hidden)return;
+  if(!books.length){const d=document.createElement('div');d.className='empty';d.textContent='Books you open are saved here on this device, so you can come back to them anytime.';L.appendChild(d)}
+  books.sort((a,b)=>b.opened-a.opened).forEach(b=>{
+    const pos=st.get('pos:'+b.id),pg=pos?pos.p+1:1,when=new Date(b.opened).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    const r=row(b.title,'Page '+pg+' of '+(b.pages||'?')+' · '+mb(b.size)+' · opened '+when,'',b.id===bookKey,()=>openFromLibrary(b.id),()=>deleteBook(b));
+    r.querySelector('.x').setAttribute('aria-label','Remove from library');r.querySelector('.n').remove();L.appendChild(r)});
+  const f=document.createElement('div');f.className='libfoot';L.appendChild(f);
+  try{const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;
+    if(persisted===null&&navigator.storage&&navigator.storage.persisted)persisted=await navigator.storage.persisted();
+    const total=books.reduce((s,b)=>s+(b.size||0),0);
+    f.textContent=(books.length?books.length+(books.length===1?' book':' books')+', about '+mb(e&&e.usage?Math.max(e.usage,total):total)+' on this device. ':'')+
+      (persisted?'Your browser will keep them unless you delete them or remove the app. ':'Add this app to your Home Screen so your phone keeps the books; otherwise Safari can clear them if you don’t open it for a while. ')+
+      'Nothing is uploaded anywhere.';
+  }catch(e){f.textContent='Your books stay on this device. Nothing is uploaded anywhere.'}
+}
+
+async function openPdf(file,fromLib){
   if(!file)return;closeAll();
   if(!window.pdfjsLib){toast("The PDF reader didn't load. Check your connection and refresh.");return}
   stopAll();$('name').textContent=file.name.replace(/\.pdf$/i,'');
@@ -525,6 +572,7 @@ async function openPdf(file){
     pdf=doc;total=doc.numPages;cache={};bookKey=file.name+':'+file.size;$('backBtn').hidden=true;
     try{const m=await doc.getMetadata();const t=m&&m.info&&m.info.Title;if(t&&t.trim().length>2)$('name').textContent=t.trim()}catch(e){}
     await loadOutline();
+    saveBook(file,$('name').textContent,total);
     const pos=st.get('pos:'+bookKey);pi=pos&&pos.p<total?pos.p:0;cur=-1;await render();
     if(pos&&pos.w>0&&pos.w<words.length){for(let k=0;k<pos.w;k++)cls(k,'said',true);cur=pos.w;cls(cur,'now',true);toast('Picked up where you left off')}
     else toast(outline.length?'Tap any word to start reading. Contents are in the top left.':'Tap any word to start reading.');
@@ -537,7 +585,8 @@ const mn=$('main');
 ['dragleave','drop'].forEach(t=>mn.addEventListener(t,e=>{e.preventDefault();$('text').classList.remove('drop')}));
 mn.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)openPdf(f)});
 addEventListener('beforeunload',()=>synth&&synth.cancel());
-render().then(()=>toast('Tap any word to start, or open your own PDF with the upload button at the top.'));
+render().then(async()=>{let n=0;try{n=(await DB.all()).length}catch(e){}
+  if(n){openPanel('l')}else toast('Tap any word to start, or open your own PDF with the upload button at the top.')});
 }
 </script>
 
