@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pick your reading voices · Karaoke Book Reader</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#1d1d1f,#f5f5f7);--soft:light-dark(#6e6e73,#98989d);--line:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.12));--acc:light-dark(#007aff,#0a84ff);--fill:light-dark(rgba(120,120,128,.12),rgba(120,120,128,.24))}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:calc(20px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+main{max-width:640px;margin:0 auto}
+h1{font-size:28px;margin:8px 4px 6px;letter-spacing:-.02em}
+.lead{color:var(--soft);margin:0 4px 20px}
+.quote{font-family:"New York",Georgia,serif;font-size:15px;color:var(--soft);background:var(--card);border-radius:14px;padding:14px 16px;margin:0 0 24px;border:1px solid var(--line)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--soft);margin:24px 12px 8px;font-weight:600}
+.group{background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.v{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.v+.v{border-top:1px solid var(--line)}
+.v button{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.v button:active{opacity:.7}
+.v .t{flex:1;min-width:0}
+.v b{display:block;font-weight:600}
+.v small{display:block;color:var(--soft);font-size:13px}
+.n{flex:none;font-weight:700;color:var(--soft);font-size:15px;width:26px;text-align:center}
+.foot{color:var(--soft);font-size:13px;margin:24px 4px 0}
+.foot a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<h1>Pick your reading voices</h1>
+<p class="lead">Tap play to hear each voice read the same passage. Then pick one female and one male voice, and they'll be built into the reader so they work offline.</p>
+<div class="quote">"Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do…"</div>
+
+<h2>Female voices</h2>
+<div class="group" id="female"></div>
+<h2>Male voices</h2>
+<div class="group" id="male"></div>
+
+<p class="foot">These are Piper voices that run on your phone, with no internet needed once downloaded. The size is a one-time download for each voice you keep. All of them are fine for your personal use. <a href="./">Back to the reader</a></p>
+</main>
+<script>
+const V={female:[
+ ['F1','Lessac','American · clear, warm narrator','en-us-lessac-medium','63 MB'],
+ ['F2','Amy','American · bright, younger','en-us-amy-low','63 MB'],
+ ['F3','Kathleen','American · soft, calm','en-us-kathleen-low','63 MB'],
+ ['F4','Southern English','British · light and quick','en-gb-southern_english_female-low','63 MB']],
+male:[
+ ['M1','Ryan','American · deep, steady narrator','en-us-ryan-medium','71 MB'],
+ ['M2','Ryan HD','American · same voice, sharper quality','en-us-ryan-high','121 MB'],
+ ['M3','Danny','American · casual, younger','en-us-danny-low','63 MB'],
+ ['M4','Alan','British · even, measured','en-gb-alan-low','63 MB']]};
+const PLAY='<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>',
+STOP='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const audio=new Audio();let curBtn=null;
+function stop(){audio.pause();if(curBtn){curBtn.innerHTML=PLAY;curBtn.setAttribute('aria-label','Play '+curBtn.dataset.name)}curBtn=null}
+audio.onended=stop;
+for(const [g,list] of Object.entries(V)){const el=document.getElementById(g);
+ list.forEach(([id,name,desc,file,size])=>{const r=document.createElement('div');r.className='v';
+  const b=document.createElement('button');b.innerHTML=PLAY;b.dataset.name=name;b.setAttribute('aria-label','Play '+name);
+  b.onclick=()=>{if(curBtn===b){stop();return}stop();audio.src='voices/'+file+'.mp3';audio.play();curBtn=b;b.innerHTML=STOP;b.setAttribute('aria-label','Stop '+name)};
+  const t=document.createElement('div');t.className='t';t.innerHTML='<b></b><small></small>';t.querySelector('b').textContent=name;t.querySelector('small').textContent=desc+' · '+size;
+  const n=document.createElement('span');n.className='n';n.textContent=id;
+  r.append(b,t,n);el.appendChild(r)})}
+</script>
+</body>
+</html>
