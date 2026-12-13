@@ -38,3 +38,7 @@ It's a single static page with no build step.
 ## Publish on GitHub Pages
 
 Settings → Pages → Build and deployment → Source: **Deploy from a branch**, Branch: **main** / **(root)** → Save. The site appears at `https://<your-username>.github.io/karaoke-book-reader/` after a minute or two.
+
+## Pick the built-in voices
+
+Hear the candidate offline voices at [voices.html](https://gruiz9595-art.github.io/karaoke-book-reader/voices.html).
