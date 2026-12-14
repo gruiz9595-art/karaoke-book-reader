@@ -2,11 +2,11 @@
 <script type=module>
 const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
 const S=['It was a bright cold day in April, and the clocks were striking thirteen.','Winston Smith, his chin nuzzled into his breast in an effort to escape the vile wind, slipped quickly through the glass doors of Victory Mansions, though not quickly enough to prevent a swirl of gritty dust from entering along with him.'];
-async function bench(prefer){
+async function bench(prefer,model){
   const w=new Worker('kokoro-worker.mjs',{type:'module'});
   const t0=performance.now();
-  const ready=await new Promise((res,rej)=>{w.onmessage=e=>{if(e.data.type==='ready')res(e.data);if(e.data.type==='error')rej(e.data.msg)};w.postMessage({type:'load',prefer})});
-  log(prefer+': ready backend='+ready.backend+' threads='+ready.threads+' load '+((performance.now()-t0)/1000).toFixed(1)+'s');
+  const ready=await new Promise((res,rej)=>{w.onmessage=e=>{if(e.data.type==='ready')res(e.data);if(e.data.type==='error')rej(e.data.msg)};w.postMessage({type:'load',prefer,model})});
+  log(prefer+(model?' '+model.name:' int8')+': ready backend='+ready.backend+' threads='+ready.threads+' coi='+ready.coi+' load '+((performance.now()-t0)/1000).toFixed(1)+'s');
   for(const [i,t] of S.entries()){
     const r=await new Promise(res=>{w.onmessage=e=>{if(e.data.type==='audio')res(e.data)};w.postMessage({type:'gen',id:i,text:t,voice:'af_heart',speed:1})});
     if(r.error){log('  err '+r.error);continue}
@@ -16,7 +16,8 @@ async function bench(prefer){
 }
 window.done=false;
 (async()=>{log('gpu='+!!navigator.gpu+' coi='+crossOriginIsolated+' cores='+navigator.hardwareConcurrency);
-try{await bench('webgpu')}catch(e){log('webgpu fail '+e)}
-try{await bench('wasm')}catch(e){log('wasm fail '+e)}
+const q=new URLSearchParams(location.search);
+if(q.has('wasm'))try{await bench('wasm')}catch(e){log('wasm fail '+e)}
+if(q.has('gpu'))try{await bench('webgpu',{name:'test/fp16.onnx',parts:['test/fp16.part0','test/fp16.part1']})}catch(e){log('webgpu fail '+e)}
 window.done=true;log('done')})();
 </script>

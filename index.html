@@ -197,6 +197,9 @@ body.away .scrub{opacity:0;pointer-events:none;max-height:none;margin:0}
 #vpop{padding:6px 0}
 .back{bottom:calc(var(--dockH) + 34px)}
 .toast{top:calc(var(--hdrB) + 10px)}
+.dl{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--hdrB,60px) + 10px);z-index:21;padding:10px 16px 12px;border-radius:12px;font-size:14px;width:min(320px,calc(100vw - 32px));text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.dl i{display:block;height:4px;border-radius:2px;background:var(--fill);margin-top:8px;overflow:hidden}.dl b{display:block;height:100%;width:0;background:var(--acc);border-radius:2px;transition:width .25s}
+#kInfo{margin-top:8px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -222,6 +225,7 @@ body.away .scrub{opacity:0;pointer-events:none;max-height:none;margin:0}
 
 <button class="back glass" id="backBtn" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg><span id="backTxt">Back to page 1</span></button>
 <div class="toast glass" id="note" hidden></div>
+<div class="dl glass" id="dl" hidden role="status"><span id="dlTxt"></span><i><b id="dlBar"></b></i></div>
 
 <div class="scrim" id="scrim" hidden></div>
 <aside class="panel" id="panel" hidden aria-label="Library, contents and bookmarks">
@@ -240,14 +244,14 @@ body.away .scrub{opacity:0;pointer-events:none;max-height:none;margin:0}
 </div>
 
 <div class="pop sheetset" id="vpop" hidden role="dialog" aria-label="Voice and speed">
-  <div class="it"><label for="voice">Voice</label><div class="vrow"><select id="voice"></select><button id="vTest" class="vtest" aria-label="Hear this voice">Test</button></div>
-    <label class="vall"><input type="checkbox" id="vAll"> Show all languages</label>
-    <p class="vhint" id="vHint">Downloaded a new voice in Settings? Fully close Safari (or this app) and reopen it so it shows up here. Siri voices and Personal Voice can't be used by web apps.</p></div>
+  <div class="it"><label>Voice</label><div class="seg"><button id="sexF" aria-pressed="true">Female</button><button id="sexM" aria-pressed="false">Male</button></div>
+    <p class="vhint" id="kInfo"></p></div>
   <div class="it"><label>Speed</label><div class="seg four" id="speeds"></div></div>
+  <div hidden><select id="voice"></select><input type="checkbox" id="vAll"><button id="vTest"></button><p id="vHint"></p></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";</script>
+<script src="lib/pdf.min.js"></script>
+<script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="lib/pdf.worker.min.js";</script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -264,7 +268,7 @@ let pdf=null,total=SAMPLE.length,cache={},view='page',pi=0,words=[],sents=[],cur
 let tts=null,ttsState='idle',meta={},lastId=null,lastMs={},mpc=62,speed=1,outline=[],tab='c',lastSpot=null;
 const st={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const rate=()=>speed;
-const engine=()=>($('voice').value||'').startsWith('c:')&&tts?'claude':'device';
+const engine=()=>kOK()?'kokoro':(($('voice').value||'').startsWith('c:')&&tts?'claude':'device');
 const mctx=document.createElement('canvas').getContext('2d');
 let tt;function toast(m){const n=$('note');n.textContent=m;n.hidden=!m;clearTimeout(tt);if(m)tt=setTimeout(()=>n.hidden=true,4200)}
 
@@ -429,7 +433,7 @@ function follow(el,now){
 const sentOf=i=>sents.findIndex(s=>i>=s[0]&&i<=s[1]);
 function lit(a,b,on){for(let k=a;k<=b;k++)cls(k,'s',on)}
 function speakFrom(i){if(!words.length){setTimeout(()=>{if(playing)nextPage(true)},600);return}
-  if(engine()==='claude')claudeFrom(i);else deviceFrom(i)}
+  const e=engine();if(e==='kokoro')kokoroFrom(i);else if(e==='claude')claudeFrom(i);else deviceFrom(i)}
 
 /* ---------- Claude voice ---------- */
 function claudeFrom(i){
@@ -466,6 +470,124 @@ function onLine(id){
 function onPos(ms,id){const m=meta[id];if(!m)return;lastMs[id]=ms;
   const ch=ms*rate()/mpc;let k=0;while(k+1<m.offs.length&&m.offs[k+1]<=ch)k++;mark(m.a+k)}
 
+/* ---------- Female / Male voices: Kokoro (Heart, Michael) running on this device ----------
+   Speech is made on the phone and played as ordinary audio, so it plays with Silent mode on,
+   like a podcast. The voice model downloads once (about 105 MB) and is kept for offline use. */
+const KV={female:'af_heart',male:'am_michael'},KMB=106;
+let kw=null,kState='off',kFail=false,kReq=0,kWait={},kGen=new Map(),kAfter=null,kCur=null,kRaf=0,kPaused=false,kCached=false;
+const SIL=new URL('silence.mp3',location.href).href;
+function kOK(){return !kFail&&!!window.Worker&&!!window.WebAssembly}
+function kSex(){return st.get('sex')==='male'?'male':'female'}
+function kVoice(){return KV[kSex()]}
+function kInfo(){const n=$('kInfo');if(!n)return;
+  n.textContent=kFail?"These voices couldn't start on this device, so the phone's own voice is reading. It stays quiet when Silent mode is on."
+    :kState==='ready'||kCached?'Female is Heart and Male is Michael. Both are saved on this device and work offline.'
+    :kState==='loading'?'Getting the voices ready…'
+    :'Female is Heart and Male is Michael. The first play downloads them once (about '+KMB+' MB), then they work offline, even with Silent mode on.'}
+function kDl(loaded,total,cached){const d=$('dl');
+  if(loaded<0){d.hidden=true;return}
+  d.hidden=false;const f=total?loaded/total:0;$('dlBar').style.width=Math.round((cached?1:f)*100)+'%';
+  $('dlTxt').textContent=cached||f>=1?'Getting the voice ready…':'Downloading voices, '+Math.round(f*100)+'% of '+KMB+' MB';}
+function kStart(){
+  if(kw||kFail)return;
+  try{kw=new Worker('tts/kokoro-worker.mjs',{type:'module'})}catch(e){kBroken(e);return}
+  kState='loading';kInfo();askPersist();
+  kw.onmessage=e=>{const m=e.data;
+    if(m.type==='progress'){if(!m.cached||kAfter)kDl(m.loaded,m.total,m.cached)}
+    else if(m.type==='ready'){kState='ready';kCached=true;kDl(-1);kInfo();const f=kAfter;kAfter=null;f&&f()}
+    else if(m.type==='error')kBroken(new Error(m.msg));
+    else if(m.type==='audio'){const w=kWait[m.id];delete kWait[m.id];w&&w(m)}};
+  kw.onerror=e=>{e.preventDefault&&e.preventDefault();kBroken(new Error(e.message||'worker'))};
+  kw.postMessage({type:'load'});
+}
+function kBroken(err){
+  if(kFail)return;kFail=true;kState='failed';try{kw&&kw.terminate()}catch(e){}kw=null;kDl(-1);kInfo();
+  Object.values(kWait).forEach(f=>f({error:'broken'}));kWait={};kGen.clear();
+  console.warn('voice engine',err);
+  buildRange();
+  if(playing){toast("The Female and Male voices couldn't start, so the phone's own voice is reading for now. It needs Silent mode off.");
+    const si=sentOf(Math.max(0,cur));halt();clearMarks();const i=si>=0?sents[si][0]:0;for(let k=0;k<i;k++)cls(k,'said',true);cur=i-1;speakFrom(i)}
+}
+// split the rest of the page into pieces the voice reads one at a time: a sentence, or part of a long one
+function kChunks(i){
+  const q=[];let si=sentOf(i);if(si<0)return q;
+  for(let first=true;si<sents.length;si++,first=false){
+    const [a,b]=sents[si];let c=null,start=true;
+    for(let k=first?Math.max(a,i):a;k<=b;k++){
+      if(!c)c={si,a:k,b:k,text:'',first:start,last:false},start=false;
+      c.text+=(c.text?' ':'')+words[k].t;c.b=k;
+      const L=c.text.length;
+      if(k<b&&((L>150&&/[,;:—–)]["'”’]?$/.test(words[k].t))||L>260)){q.push(c);c=null}
+    }
+    if(c)q.push(c);if(q.length)q[q.length-1].last=true;
+  }
+  return q;
+}
+function kKey(c){return [bookKey,pi,c.a,c.b,kVoice(),speed].join('|')}
+function kFetch(c,my){
+  const key=kKey(c);let p=kGen.get(key);
+  if(p&&(p.done||p.tok===my))return p;
+  const id=++kReq;
+  p=new Promise((res,rej)=>{kWait[id]=m=>m.error?rej(new Error(m.error)):res(m)});
+  p.tok=my;p.done=false;p.then(()=>{p.done=true},()=>{p.done=true;if(kGen.get(key)===p)kGen.delete(key)});
+  kGen.set(key,p);if(kGen.size>40)kGen.delete(kGen.keys().next().value);
+  kw.postMessage({type:'gen',id,text:c.text,voice:kVoice(),speed,tok:my});
+  return p;
+}
+function wavBlob(f){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const S=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  S(0,'RIFF');v.setUint32(4,36+n*2,true);S(8,'WAVE');S(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);S(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}
+  return new Blob([b],{type:'audio/wav'})}
+// when each word starts: spread the spoken part of the clip over the words by length, with room for pauses at punctuation
+function kTimes(pcm,c){
+  let s=0,e=pcm.length-1;while(s<e&&Math.abs(pcm[s])<.02)s++;while(e>s&&Math.abs(pcm[e])<.02)e--;
+  const w=[],p=[];for(let k=c.a;k<=c.b;k++){const t=words[k].t;w.push(t.replace(/[^\p{L}\p{N}]/gu,'').length+1.5);
+    p.push(/[.!?…]["'”’)]*$/.test(t)?6:/[,;:—–]["'”’)]*$/.test(t)?3:0)}
+  const tot=w.reduce((x,y)=>x+y,0)+p.slice(0,-1).reduce((x,y)=>x+y,0)||1;
+  const T=[];let acc=0;for(let k=0;k<w.length;k++){T.push(Math.max(0,(s+(e-s)*acc/tot)/24000-.04));acc+=w[k]+p[k]}
+  return T}
+function kSilence(){keepAlive.onended=null;if(keepAlive.src!==SIL){keepAlive.loop=true;keepAlive.src=SIL}if(playing)audioOn()}
+function kStop(){kPaused=false;kCur=null;cancelAnimationFrame(kRaf);if(kw)kw.postMessage({type:'tok',tok:token});kAfter=null;kSilence()}
+function kTick(){cancelAnimationFrame(kRaf);const f=()=>{if(!kCur||kCur.my!==token)return;const t=keepAlive.currentTime,T=kCur.T;
+    let k=0;while(k+1<T.length&&T[k+1]<=t)k++;mark(kCur.c.a+k);if(!keepAlive.paused)kRaf=requestAnimationFrame(f)};kRaf=requestAnimationFrame(f)}
+function kokoroFrom(i){
+  const my=++token;kStop();
+  if(kState!=='ready'){kStart();if(kFail)return;kAfter=()=>{if(my===token&&playing)kokoroFrom(i)};kDl(0,0,kCached);mark(i);return}
+  const q=kChunks(i);if(!q.length){if(playing)nextPage(true);return}
+  kRun(my,q,0);
+}
+async function kRun(my,q,n){
+  if(my!==token)return;
+  if(n>=q.length){kCur=null;kSilence();save(words.length);if(playing)nextPage(true);return}
+  const c=q[n];
+  const p=kFetch(c,my);for(let k=1;k<=2;k++)if(q[n+k])kFetch(q[n+k],my);
+  if(c.first)lit(sents[c.si][0],sents[c.si][1],true);
+  mark(c.a);
+  if(!p.done)kSilence();
+  const fin=()=>{for(let k=c.a;k<=c.b;k++)cls(k,'said',true);mark(c.b);
+    if(c.last){lit(sents[c.si][0],sents[c.si][1],false);save(c.b+1)}};
+  let r;try{r=await p}catch(e){if(my!==token||kFail)return;const m=String(e.message);
+    if(m==='skipped'){kGen.delete(kKey(c));return kRun(my,q,n)}
+    console.warn('voice skipped a piece:',m);fin();return kRun(my,q,n+1)}
+  if(my!==token)return;
+  if(!r.pcm||r.pcm.length<240){fin();return kRun(my,q,n+1)}
+  const url=URL.createObjectURL(wavBlob(r.pcm));
+  kCur={c,T:kTimes(r.pcm,c),my};
+  keepAlive.onended=()=>{keepAlive.onended=null;URL.revokeObjectURL(url);if(my!==token)return;kCur=null;fin();kRun(my,q,n+1)};
+  keepAlive.loop=false;keepAlive.src=url;
+  if(playing){const pr=keepAlive.play();pr&&pr.catch(()=>{})}
+  kTick();
+}
+function kPause(){kPaused=!!kCur;cancelAnimationFrame(kRaf);if(!kPaused){token++;kStop();lit(0,words.length-1,false);backToSentence()}}
+function setSex(x){st.set('sex',x);$('sexF').setAttribute('aria-pressed',x!=='male');$('sexM').setAttribute('aria-pressed',x==='male');
+  if(playing&&engine()==='kokoro'){const si=sentOf(Math.max(0,cur));startAt(si>=0?sents[si][0]:0)}}
+$('sexF').onclick=()=>setSex('female');$('sexM').onclick=()=>setSex('male');
+$('sexF').setAttribute('aria-pressed',kSex()!=='male');$('sexM').setAttribute('aria-pressed',kSex()==='male');
+// if the voices were downloaded on an earlier visit, start them now so Play is quick
+try{caches.open('kokoro-model-v1').then(c=>c.match(new URL('tts/kokoro-int8.onnx',location.href).href)).then(h=>{if(h){kCached=true;kInfo();if(kOK())kStart()}}).catch(()=>{})}catch(e){}
+kInfo();
+
 /* ---------- device voice fallback ---------- */
 function deviceFrom(i){
   if(!synth){toast("This browser can't read aloud. Try Chrome or Edge.");setPlaying(false);return}
@@ -497,6 +619,7 @@ const keepAlive=(()=>{const a=document.createElement('audio');a.src='silence.mp3
 function audioOn(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
   if(keepAlive.paused){try{const r=keepAlive.play();r&&r.catch(()=>{})}catch(e){}}}
 function audioOff(){try{keepAlive.pause()}catch(e){}}
+keepAlive.addEventListener('playing',()=>{if(kCur)kTick()});
 function mediaMeta(){if(!('mediaSession' in navigator)||!window.MediaMetadata)return;
   try{navigator.mediaSession.metadata=new MediaMetadata({title:$('name').textContent||'Karaoke Book Reader',artist:'Page '+(pi+1)+' of '+total,album:'Karaoke Book Reader',artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
 if('mediaSession' in navigator){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
@@ -514,6 +637,7 @@ function backToSentence(){
 function play(){
   toast('');
   if(engine()==='claude'&&ttsState==='paused'){setPlaying(true);tts.resume().catch(()=>{});return}
+  if(engine()==='kokoro'&&kPaused&&kCur&&cur>=0&&words[cur]&&onScreen(words[cur].els[0])){kPaused=false;setPlaying(true);kTick();return}
   let i=cur<0?0:cur;
   if(!(cur>=0&&words[cur]&&onScreen(words[cur].els[0]))){const f=firstVisible();if(f){if(f.p!==pi){halt();activate(f.p)}i=f.i;clearMarks()}}
   setPlaying(true);if(i>=words.length)i=0;
@@ -521,10 +645,11 @@ function play(){
   cur=i-1;speakFrom(i);
 }
 function pause(){setPlaying(false);
+  if(engine()==='kokoro'){kPause();return}
   if(engine()==='claude'&&ttsState!=='idle'){tts.pause().catch(()=>{});return}
   token++;synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
-function stopAll(){token++;setPlaying(false);if(tts)tts.stop().catch(()=>{});synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
-function halt(){token++;if(tts&&ttsState!=='idle')tts.stop().catch(()=>{});synth&&synth.cancel()}
+function stopAll(){token++;kStop();setPlaying(false);if(tts)tts.stop().catch(()=>{});synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
+function halt(){token++;kStop();if(tts&&ttsState!=='idle')tts.stop().catch(()=>{});synth&&synth.cancel()}
 function startAt(i){halt();clearMarks();for(let k=0;k<i;k++)cls(k,'said',true);cur=i-1;toast('');setPlaying(true);speakFrom(i)}
 function skip(dir){
   if(!words.length){goPage(pi+dir,playing);return}
@@ -620,12 +745,12 @@ function setView(v){view=v;$('vPage').setAttribute('aria-pressed',v==='page');$(
     if(was){cur=-1;const k=si>=0&&sents[si]?sents[si][0]:0;speakFrom(k);words[k]&&follow(words[k].els[0],true)}
     else if(keep>=0&&words[keep]){for(let k=0;k<keep;k++)cls(k,'said',true);cur=keep;cls(keep,'now',true);follow(words[keep].els[0],true)}})}
 $('vPage').onclick=()=>setView('page');$('vText').onclick=()=>setView('text');
-function speeds(){return engine()==='claude'?[.8,1,1.25,1.5]:[.75,1,1.5,2]}
+function speeds(){const e=engine();return e==='claude'||e==='kokoro'?[.8,1,1.25,1.5]:[.75,1,1.5,2]}
 function fmt(r){return (+r.toFixed(2)).toString()+'×'}
 function setSpeed(r){speed=r;st.set('rate',r);$('speed').textContent=fmt(r);$('speed').hidden=Math.abs(r-1)<.01;
   $('speeds').textContent='';speeds().forEach(v=>{const b=document.createElement('button');b.textContent=fmt(v);b.setAttribute('aria-pressed',Math.abs(v-r)<.01);b.onclick=()=>setSpeed(v);$('speeds').appendChild(b)});
   if(tts)tts.setRate?.(Math.min(1.5,Math.max(.7,r))).catch?.(()=>{});
-  if(playing&&engine()==='device'){const si=sentOf(cur);startAt(si>=0?sents[si][0]:0)}}
+  if(playing&&engine()!=='claude'){const si=sentOf(cur);startAt(si>=0?sents[si][0]:0)}}
 function buildRange(){const s=speeds();if(!s.some(v=>Math.abs(v-speed)<.01))setSpeed(1);else setSpeed(speed)}
 $('voice').onchange=()=>{st.set('voice',$('voice').value);buildRange();if(playing){halt();lit(0,words.length-1,false);backToSentence();const i=Math.max(0,cur);cur=i-1;speakFrom(i)}};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;
@@ -757,6 +882,11 @@ buildStack().then(()=>restoreAt(st.get('pos:sample'))).then(async()=>{let n=0;tr
 }
 </script>
 
-<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{});
+  // The service worker adds the headers that let the voice use several processor cores. The very first visit
+  // isn't covered yet, so reload once when the worker takes over (only before anything has started playing).
+  if(!window.crossOriginIsolated){navigator.serviceWorker.ready.then(()=>{let n=0;try{n=+sessionStorage.getItem("coiReload")||0}catch(e){}
+    if(n<1&&navigator.serviceWorker.controller&&!document.querySelector('#play[aria-label="Pause"]')){try{sessionStorage.setItem("coiReload",n+1)}catch(e){}location.reload()}
+    else if(n<1)navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!document.querySelector('#play[aria-label="Pause"]')){try{sessionStorage.setItem("coiReload",1)}catch(e){}location.reload()}},{once:true})})}}</script>
 </body>
 </html>
