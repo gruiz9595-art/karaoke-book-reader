@@ -1,0 +1,1 @@
+Voice samples made with [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache 2.0), run through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) with the int8 model. The passage is from *Alice's Adventures in Wonderland* (public domain). piper-lessac.mp3 is the Piper Lessac sample, for comparison.
