@@ -1,8 +1,8 @@
 // Offline cache: the app shell and pdf.js, so the reader opens without a connection after the first visit.
 // The Female / Male voice files (tts/) are kept in their own cache the first time they load; the big
 // voice model is saved by the voice worker itself, so it is never stored twice.
-const CACHE = 'karaoke-book-v7';
-const TTS = 'karaoke-tts-v1';
+const CACHE = 'karaoke-book-v8';
+const TTS = 'karaoke-tts-v8'; // bump together with CACHE whenever a tts/ file changes
 const KEEP = [CACHE, TTS, 'kokoro-model-v1'];
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './silence.mp3',
   './lib/pdf.min.js', './lib/pdf.worker.min.js'];
@@ -34,7 +34,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin === location.origin && url.pathname.includes('/tts/')) {
     if (/\.onnx$|\.part\d$/.test(url.pathname)) return; // the worker caches the model itself
-    e.respondWith(caches.open(TTS).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => {
+    e.respondWith(caches.open(TTS).then(c => c.match(e.request).then(hit => hit || fetch(e.request, { cache: 'no-cache' }).then(r => {
       if (r.ok) c.put(e.request, r.clone()); return r; }))).then(iso));
     return;
   }

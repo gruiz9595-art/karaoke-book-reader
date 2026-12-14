@@ -1,7 +1,7 @@
 <!doctype html><meta charset=utf-8><title>bench</title><pre id=o></pre>
 <script type=module>
 const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
-const S=['It was a bright cold day in April, and the clocks were striking thirteen.','Winston Smith, his chin nuzzled into his breast in an effort to escape the vile wind, slipped quickly through the glass doors of Victory Mansions, though not quickly enough to prevent a swirl of gritty dust from entering along with him.'];
+const S=['The rabbit-hole went straight on like a tunnel for some way, and then dipped suddenly down.','It was a bright cold day in April, and the clocks were striking thirteen.','Winston Smith, his chin nuzzled into his breast in an effort to escape the vile wind, slipped quickly through the glass doors of Victory Mansions, though not quickly enough to prevent a swirl of gritty dust from entering along with him.'];
 async function bench(prefer,model){
   const w=new Worker('kokoro-worker.mjs',{type:'module'});
   const t0=performance.now();
@@ -18,6 +18,7 @@ window.done=false;
 (async()=>{log('gpu='+!!navigator.gpu+' coi='+crossOriginIsolated+' cores='+navigator.hardwareConcurrency);
 const q=new URLSearchParams(location.search);
 if(q.has('wasm'))try{await bench('wasm')}catch(e){log('wasm fail '+e)}
+if(q.has('gpu8'))try{await bench('webgpu')}catch(e){log('webgpu fail '+e)}
 if(q.has('gpu'))try{await bench('webgpu',{name:'test/fp16.onnx',parts:['test/fp16.part0','test/fp16.part1']})}catch(e){log('webgpu fail '+e)}
 window.done=true;log('done')})();
 </script>
