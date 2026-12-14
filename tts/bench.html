@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8><title>bench</title><pre id=o></pre>
+<script type=module>
+const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
+const S=['It was a bright cold day in April, and the clocks were striking thirteen.','Winston Smith, his chin nuzzled into his breast in an effort to escape the vile wind, slipped quickly through the glass doors of Victory Mansions, though not quickly enough to prevent a swirl of gritty dust from entering along with him.'];
+async function bench(prefer){
+  const w=new Worker('kokoro-worker.mjs',{type:'module'});
+  const t0=performance.now();
+  const ready=await new Promise((res,rej)=>{w.onmessage=e=>{if(e.data.type==='ready')res(e.data);if(e.data.type==='error')rej(e.data.msg)};w.postMessage({type:'load',prefer})});
+  log(prefer+': ready backend='+ready.backend+' threads='+ready.threads+' load '+((performance.now()-t0)/1000).toFixed(1)+'s');
+  for(const [i,t] of S.entries()){
+    const r=await new Promise(res=>{w.onmessage=e=>{if(e.data.type==='audio')res(e.data)};w.postMessage({type:'gen',id:i,text:t,voice:'af_heart',speed:1})});
+    if(r.error){log('  err '+r.error);continue}
+    const sec=r.pcm.length/24000;log('  '+sec.toFixed(2)+'s audio in '+(r.ms/1000).toFixed(2)+'s  ratio '+(r.ms/1000/sec).toFixed(2));
+  }
+  w.terminate();
+}
+window.done=false;
+(async()=>{log('gpu='+!!navigator.gpu+' coi='+crossOriginIsolated+' cores='+navigator.hardwareConcurrency);
+try{await bench('webgpu')}catch(e){log('webgpu fail '+e)}
+try{await bench('wasm')}catch(e){log('wasm fail '+e)}
+window.done=true;log('done')})();
+</script>
