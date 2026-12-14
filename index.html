@@ -481,7 +481,7 @@ function kSex(){return st.get('sex')==='male'?'male':'female'}
 function kVoice(){return KV[kSex()]}
 function kInfo(){const n=$('kInfo');if(!n)return;
   n.textContent=kFail?"These voices couldn't start on this device, so the phone's own voice is reading. It stays quiet when Silent mode is on."
-    :kState==='ready'||kCached?'Female is Heart and Male is Michael. Both are saved on this device and work offline.'+(kN>=3?(kSpd<=.9?' This device keeps up with reading speed.':' This device makes speech a little slower than it reads ('+kSpd.toFixed(1)+'×), so there can be short pauses between sentences.'):'')
+    :kState==='ready'||kCached?'Female is Heart and Male is Michael. Both are saved on this device and work offline.'+(kN>=3?(kSpd<=1?' This device keeps up with reading speed.':' This device takes about '+kSpd.toFixed(1)+' seconds to make each second of speech, so there can be short pauses between sentences.'):'')
     :kState==='loading'?'Getting the voices ready…'
     :'Female is Heart and Male is Michael. The first play downloads them once (about '+KMB+' MB), then they work offline, even with Silent mode on.'}
 function kDl(loaded,total,cached){const d=$('dl');
