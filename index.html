@@ -496,6 +496,8 @@ function kDl(loaded,total,cached){const d=$('dl');
 function kStart(ep,measure){
   if(kw||kFail)return;
   if(!ep){ep=st.get('kEP')||'wasm';measure=!st.get('kEP')}
+  // if a graphics chip try never finished (the page was closed or crashed), don't try it again
+  if(ep==='webgpu'){if(st.get('kGpuTry')){ep='wasm';measure=false;st.set('kEP','wasm')}else st.set('kGpuTry',1)}
   try{kw=new Worker('tts/kokoro-worker.mjs',{type:'module'})}catch(e){kBroken(e);return}
   const me=kw;kEP0=ep;
   kState='loading';kInfo();askPersist();
@@ -505,6 +507,7 @@ function kStart(ep,measure){
   kw.onmessage=e=>{if(kw!==me)return;const m=e.data;
     if(m.type==='progress'){if(!m.cached||kAfter)kDl(m.loaded,m.total,m.cached)}
     else if(m.type==='ready'){
+      if(ep==='webgpu')st.set('kGpuTry',0);
       kHow={backend:m.backend,threads:m.threads,coi:m.coi,cores:m.cores};
       if(m.ratio){if(ep==='wasm')kTrialW=m.ratio;
         if(ep==='wasm'&&m.ratio>1.1&&('gpu' in navigator)){kRestart('webgpu',true,'Testing the faster way to make speech on this phone (one time)…');return}
