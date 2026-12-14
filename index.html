@@ -476,6 +476,7 @@ function onPos(ms,id){const m=meta[id];if(!m)return;lastMs[id]=ms;
 const KV={female:'af_heart',male:'am_michael'},KMB=106;
 let kSpd=+st.get('kSpd')||0,kN=0,kEp=0,kFill=false,kHow=st.get('kHow')||null,kTrialW=0,kEP0=null,kWT=0,kw=null,kState='off',kFail=false,kReq=0,kWait={},kGen=new Map(),kAfter=null,kCur=null,kRaf=0,kPaused=false,kCached=false;
 const SIL=new URL('silence.mp3',location.href).href;
+const kL=[];function kD(x){kL.push((performance.now()/1000).toFixed(1)+' '+x);if(kL.length>300)kL.shift()}window.kL=kL;
 const KAHEAD=150; // seconds of speech to keep made ahead of the reader, across into the next page
 function kOK(){return !kFail&&!!window.Worker&&!!window.WebAssembly}
 function kSex(){return st.get('sex')==='male'?'male':'female'}
@@ -519,7 +520,7 @@ function kStart(ep,measure){
   if(kAfter||playing)kDl(0,0,true);
 }
 // swap the speech maker; anything waiting is asked for again from the new one
-function kRestart(ep,measure,msg){
+function kRestart(ep,measure,msg){kD('restart '+ep);
   try{kw&&kw.terminate()}catch(e){}kw=null;kState='off';
   const w=kWait;kWait={};kGen.clear();Object.values(w).forEach(f=>f({error:'skipped'}));
   kStart(ep,measure);
@@ -589,7 +590,7 @@ function kStop(){kPaused=false;clearTimeout(kWT);if(kState==='ready')kDl(-1);kCu
 function kTick(){cancelAnimationFrame(kRaf);const f=()=>{if(!kCur||kCur.my!==token)return;const t=keepAlive.currentTime,T=kCur.T;
     let k=0;while(k+1<T.length&&T[k+1]<=t)k++;mark(kCur.c.a+k);if(!keepAlive.paused)kRaf=requestAnimationFrame(f)};kRaf=requestAnimationFrame(f)}
 function kokoroFrom(i){
-  const my=++token;kStop();
+  const my=++token;kStop();kD('from p'+pi+' i'+i+' st='+kState);
   if(kState!=='ready'){kStart();if(kFail)return;kAfter=()=>{if(my===token&&playing)kokoroFrom(i)};kDl(0,0,kCached);mark(i);return}
   const q=kChunks(i);if(!q.length){if(playing)nextPage(true);return}
   kFill=kSpd>1.05;kRun(my,q,0);
@@ -600,7 +601,7 @@ async function kRun(my,q,n){
   kExtend(q);
   if(n>=q.length||q[n].p!==pi){kCur=null;kSilence();save(words.length);if(playing)nextPage(true);return}
   const c=q[n];
-  const p=kFetch(c,my);
+  const p=kFetch(c,my);kD('run n'+n+'/'+q.length+' p'+c.p+' '+c.a+'-'+c.b+(p.done?' ready':' waiting')+' "'+c.text.slice(0,24)+'"');
   // keep the speech maker busy well ahead of the reader, into the next page too
   for(let k=n+1,s=0;k<q.length&&s<KAHEAD;k++){kFetch(q[k],my);s+=kAheadSec(q[k])}
   if(c.first)lit(sents[c.si][0],sents[c.si][1],true);
@@ -608,7 +609,7 @@ async function kRun(my,q,n){
   if(!p.done){kFill=kSpd>1.05;kSilence();clearTimeout(kWT);kWT=setTimeout(()=>{if(my===token&&playing&&!p.done)kPill(kFill?'Getting ahead so it can read without stopping…':'Getting the next sentence ready…',0)},1200)}
   const fin=()=>{for(let k=c.a;k<=c.b;k++)cls(k,'said',true);mark(c.b);
     if(c.last){lit(sents[c.si][0],sents[c.si][1],false);save(c.b+1)}};
-  let r;try{r=await p}catch(e){if(my!==token||kFail)return;const m=String(e.message);
+  let r;try{r=await p}catch(e){if(my!==token||kFail)return;const m=String(e.message);kD('err '+m);
     if(m==='skipped'){kGen.delete(kKey(c));return kRun(my,q,n)}
     console.warn('voice skipped a piece:',m);fin();return kRun(my,q,n+1)}
   // on a phone that makes speech slower than it reads, build up a stretch of speech first, so it then reads
@@ -708,7 +709,7 @@ function pause(){setPlaying(false);
   if(engine()==='claude'&&ttsState!=='idle'){tts.pause().catch(()=>{});return}
   token++;synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
 function stopAll(){token++;kStop();kCancel();setPlaying(false);if(tts)tts.stop().catch(()=>{});synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
-function halt(){token++;kStop();kCancel();if(tts&&ttsState!=='idle')tts.stop().catch(()=>{});synth&&synth.cancel()}
+function halt(){kD('halt '+(new Error().stack.split('\n')[2]||'').trim().slice(0,60));token++;kStop();kCancel();if(tts&&ttsState!=='idle')tts.stop().catch(()=>{});synth&&synth.cancel()}
 function startAt(i){halt();clearMarks();for(let k=0;k<i;k++)cls(k,'said',true);cur=i-1;toast('');setPlaying(true);speakFrom(i)}
 function skip(dir){
   if(!words.length){goPage(pi+dir,playing);return}
@@ -726,7 +727,7 @@ async function goPage(n,keep,stay){
   if(go){token++;speakFrom(0)}else setPlaying(false);
 }
 function jump(n){const h=here();if(n===h)return;lastSpot=h;$('backTxt').textContent='Back to page '+(h+1);$('backBtn').hidden=false;goPage(n,playing)}
-function nextPage(auto){if(pi<total-1)goPage(pi+1,true,true);else{setPlaying(false);if(auto)toast('The end. Tap any word to hear it again.')}}
+function nextPage(auto){kD("nextPage from "+pi);if(pi<total-1)goPage(pi+1,true,true);else{setPlaying(false);if(auto)toast('The end. Tap any word to hear it again.')}}
 function save(w){st.set('pos:'+bookKey,{p:pi,w})}
 
 /* ---------- chrome: hide while reading ---------- */
@@ -806,10 +807,11 @@ function setView(v){view=v;$('vPage').setAttribute('aria-pressed',v==='page');$(
 $('vPage').onclick=()=>setView('page');$('vText').onclick=()=>setView('text');
 function speeds(){const e=engine();return e==='claude'||e==='kokoro'?[.8,1,1.25,1.5]:[.75,1,1.5,2]}
 function fmt(r){return (+r.toFixed(2)).toString()+'×'}
-function setSpeed(r){speed=r;st.set('rate',r);$('speed').textContent=fmt(r);$('speed').hidden=Math.abs(r-1)<.01;
+function setSpeed(r){const changed=Math.abs(r-speed)>.001;speed=r;st.set('rate',r);$('speed').textContent=fmt(r);$('speed').hidden=Math.abs(r-1)<.01;
   $('speeds').textContent='';speeds().forEach(v=>{const b=document.createElement('button');b.textContent=fmt(v);b.setAttribute('aria-pressed',Math.abs(v-r)<.01);b.onclick=()=>setSpeed(v);$('speeds').appendChild(b)});
   if(tts)tts.setRate?.(Math.min(1.5,Math.max(.7,r))).catch?.(()=>{});
-  if(playing&&engine()!=='claude'){const si=sentOf(cur);startAt(si>=0?sents[si][0]:0)}}
+  // only start the sentence again when the speed really changed (the phone's voice list can refresh while reading)
+  if(changed&&playing&&engine()!=='claude'){const si=sentOf(cur);startAt(si>=0?sents[si][0]:0)}}
 function buildRange(){const s=speeds();if(!s.some(v=>Math.abs(v-speed)<.01))setSpeed(1);else setSpeed(speed)}
 $('voice').onchange=()=>{st.set('voice',$('voice').value);buildRange();if(playing){halt();lit(0,words.length-1,false);backToSentence();const i=Math.max(0,cur);cur=i-1;speakFrom(i)}};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;
