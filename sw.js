@@ -1,6 +1,6 @@
 // Offline cache: the app shell and pdf.js, so the reader opens without a connection after the first visit.
-const CACHE = 'karaoke-book-v4';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
+const CACHE = 'karaoke-book-v5';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './silence.mp3',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'];
 self.addEventListener('install', e => {

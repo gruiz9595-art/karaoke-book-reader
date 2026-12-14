@@ -280,7 +280,7 @@ function chapterAt(p){let c=null;for(const o of outline)if(o.p<=p&&(!c||o.p>=c.p
 function updateMeta(){
   const c=chapterAt(pi);
   $('where').textContent=(pdf?'':'Sample · ')+'Page '+(pi+1)+' of '+total;
-  $('pgOf').textContent=(pi+1)+' of '+total;$('chap').textContent=c?c.title:(pdf?'':'Sample');
+  $('pgOf').textContent=(pi+1)+' of '+total;$('chap').textContent=c?c.title:(pdf?'':'Sample');if(playing)mediaMeta();
   $('slider').max=total;$('slider').value=pi+1;paintSlider();
   $('prev').disabled=pi===0;$('next').disabled=pi>=total-1;
   const on=bms().some(b=>b.p===pi);$('bmBtn').classList.toggle('on',on);$('bmBtn').setAttribute('aria-pressed',on);
@@ -386,7 +386,22 @@ function deviceFrom(i){
 
 /* ---------- playback ---------- */
 const PLAY='<path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/>',PAUSE='<rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/>';
-function setPlaying(p){playing=p;$('play').setAttribute('aria-label',p?'Pause':'Play');$('ico').innerHTML=p?PAUSE:PLAY;p?awaySoon():showUI()}
+/* iPhone: play through the speaker even with Silent mode on, like a music or podcast app.
+   iOS mutes web audio (speech included) under the Silent switch unless the page has a "playback"
+   audio session. Safari 17+ lets us ask for that directly; older iOS switches over once a media
+   element is playing, so a silent looping track runs (started inside the Play tap) while reading. */
+const keepAlive=(()=>{const a=document.createElement('audio');a.src='silence.mp3';a.loop=true;a.preload='auto';a.setAttribute('playsinline','');a.setAttribute('x-webkit-airplay','deny');a.hidden=true;document.body.appendChild(a);return a})();
+function audioOn(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
+  if(keepAlive.paused){try{const r=keepAlive.play();r&&r.catch(()=>{})}catch(e){}}}
+function audioOff(){try{keepAlive.pause()}catch(e){}}
+function mediaMeta(){if(!('mediaSession' in navigator)||!window.MediaMetadata)return;
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:$('name').textContent||'Karaoke Book Reader',artist:'Page '+(pi+1)+' of '+total,album:'Karaoke Book Reader',artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
+if('mediaSession' in navigator){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
+  h('play',()=>{if(!playing)play()});h('pause',()=>{if(playing)pause()});h('stop',()=>{if(playing)pause()});
+  h('previoustrack',()=>skip(-1));h('nexttrack',()=>skip(1));h('seekbackward',()=>skip(-1));h('seekforward',()=>skip(1))}
+function setPlaying(p){playing=p;$('play').setAttribute('aria-label',p?'Pause':'Play');$('ico').innerHTML=p?PAUSE:PLAY;p?awaySoon():showUI();
+  if(p){audioOn();mediaMeta()}else audioOff();
+  if('mediaSession' in navigator)try{navigator.mediaSession.playbackState=p?'playing':'paused'}catch(e){}}
 function showStop(){}
 function backToSentence(){
   if(cur<0)return;const si=sentOf(Math.min(cur,words.length-1));if(si<0)return;
@@ -550,7 +565,7 @@ if(synth){loadVoices();synth.addEventListener?synth.addEventListener('voiceschan
   let n=0,last=0;const poll=setInterval(()=>{const c=synth.getVoices().length;if(c!==last){last=c;loadVoices()}if(++n>=10)clearInterval(poll)},400);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadVoices()});}
 $('vAll').onchange=()=>{st.set('vAll',$('vAll').checked);buildVoices()};
-$('vTest').onclick=()=>{if(!synth)return;const v=pickVoice();const was=playing;if(was){halt();setPlaying(false)}synth.cancel();
+$('vTest').onclick=()=>{if(!synth)return;audioOn();setTimeout(()=>{if(!playing)audioOff()},6000);const v=pickVoice();const was=playing;if(was){halt();setPlaying(false)}synth.cancel();
   const u=new SpeechSynthesisUtterance("Hi, this is how I'll sound reading your book.");if(v){u.lang=v.lang;u.voice=v}u.rate=rate();synth.speak(u)};
 const r0=+st.get('rate');speed=r0>0?r0:1;setSpeed(speed);
 if(st.get('view')==='text')view='text';
