@@ -157,35 +157,67 @@ body.away .scrub{transform:none;max-height:0;margin-bottom:0}
 .qa .q input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .sheetset .qa+.it{border-top:1px solid var(--line)}
 @media(min-width:640px){.dock{left:50%;right:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,calc(100vw - 32px));border-radius:22px;border:.5px solid var(--line);padding-bottom:12px;box-shadow:0 10px 40px rgba(0,0,0,.14)}}
+/* ===== Bottom bar + scrolling pages (Dec 14): one floating glass bar, every page in one scroll ===== */
+:root{--hdrB:52px;--dockH:96px;--barbg:light-dark(rgba(255,255,255,.7),rgba(38,38,40,.7));--barline:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.13));--barhi:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.08));--sel:light-dark(rgba(0,0,0,.065),rgba(255,255,255,.13))}
+html{overflow-anchor:none}
+.top{display:block;text-align:center;padding:calc(7px + env(safe-area-inset-top,0px)) 20px 8px;border-bottom:.5px solid var(--line)}
+.top .ttl b{font-size:15px;max-width:none}
+.top .ttl span{display:block;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+body.hdr-off .top{transform:translateY(-100%);opacity:0;pointer-events:none}
+main{padding:calc(var(--hdrB) + 12px) max(12px,env(safe-area-inset-right,0px)) calc(var(--dockH) + 44px) max(12px,env(safe-area-inset-left,0px))}
+#text{max-width:860px}
+.pg{margin:0}
+.pg .sheet{background:#fff}
+.pg .prose.ph{min-height:70vh}
+.pgno{text-align:center;font-size:11px;line-height:1;color:var(--soft);padding:8px 0 12px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+/* the bar */
+.bar{position:fixed;z-index:20;left:0;right:0;margin:0 auto;bottom:max(12px,calc(env(safe-area-inset-bottom,0px) - 8px));width:min(460px,calc(100vw - 28px));height:66px;border-radius:33px;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:0 6px;background:var(--barbg);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border:.5px solid var(--barline);box-shadow:inset 0 1px 0 var(--barhi),0 10px 34px rgba(0,0,0,.13),0 1px 3px rgba(0,0,0,.06)}
+.bi{position:relative;height:54px;margin:0 2px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ink);font-size:10.5px;font-weight:600;letter-spacing:.01em;transition:background .2s}
+.bi svg{width:24px;height:24px}
+.bi span{line-height:1}
+.bi[aria-pressed=true]{background:var(--sel)}
+.bi:active{transform:scale(.94)}
+.badge{position:absolute;top:3px;left:calc(50% + 6px);font-size:9.5px;line-height:1;font-weight:700;background:var(--acc);color:#fff;border-radius:7px;padding:2px 4px}
+.bar .play{justify-self:center;width:52px;height:52px;box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 38%,transparent)}
+/* thin progress line just above the bar */
+.scrub{position:fixed;z-index:19;left:0;right:0;margin:0 auto;bottom:calc(var(--dockH) + 4px);width:min(412px,calc(100vw - 76px));height:22px;padding:0;background:none;box-shadow:none;border-radius:0;max-height:none;overflow:visible;transition:opacity .25s ease}
+body.away .scrub{opacity:0;pointer-events:none;max-height:none;margin:0}
+.scrub input{height:22px}
+.scrub input::-webkit-slider-runnable-track{height:3px;border-radius:3px}
+.scrub input::-moz-range-track{height:3px}
+.scrub input::-moz-range-progress{height:3px}
+.scrub input::-webkit-slider-thumb{width:13px;height:13px;margin-top:-5px}
+.scrub input::-moz-range-thumb{width:13px;height:13px}
+.scrub .tip{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:28px;gap:10px;align-items:center;white-space:nowrap;max-width:calc(100vw - 40px);padding:7px 12px;border-radius:12px;font-size:13px;color:var(--ink);box-shadow:0 4px 16px rgba(0,0,0,.14)}
+.scrub .tip span:last-child{color:var(--soft)}
+.scrub.drag .tip{display:flex}
+/* sheets open just above the bar */
+.pop{top:auto;bottom:calc(var(--dockH) + 30px);left:0;right:0;margin:0 auto;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - var(--dockH) - var(--hdrB) - 44px);animation:pu .2s ease}
+@keyframes pu{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#vpop{padding:6px 0}
+.back{bottom:calc(var(--dockH) + 34px)}
+.toast{top:calc(var(--hdrB) + 10px)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <header class="top glass" id="top">
-  <div class="l">
-    <button class="ib" id="tocBtn" aria-label="Library, contents and bookmarks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>
-    <button class="ib" id="libBtn" hidden aria-label="Your library"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.6l3.8 1 -3.9 14.8-3.8-1z"/></svg></button>
-  </div>
   <div class="ttl"><b id="name">Alice's Adventures in Wonderland</b><span id="where">Sample · Page 1 of 2</span></div>
-  <div class="r">
-    <span class="snd" id="sndSlot"></span>
-    <button class="ib more" id="setBtn" aria-label="Menu: bookmark, open a PDF, voice and speed"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><circle cx="7.6" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="16.4" cy="12" r="1.25" fill="currentColor" stroke="none"/></svg></button>
-  </div>
 </header>
 
 <main id="main"><div id="text"></div></main>
 
-<div class="dock" id="dock">
-  <div class="scrub" id="scrub">
-    <input type="range" id="slider" min="1" max="2" value="1" aria-label="Go to page">
-    <div><span id="chap">Sample</span><span id="pgOf">1 of 2</span></div>
-  </div>
-  <div class="ctl">
-    <button class="chip" id="speed" aria-label="Reading speed">1×</button>
-    <div class="mid"><button class="ib" id="back15" aria-label="Previous sentence"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><button class="play" id="play" aria-label="Play"><svg id="ico" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></button><button class="ib" id="fwd15" aria-label="Next sentence"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button></div>
-    <div class="turn"><button class="ib" id="prev" aria-label="Previous page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ib" id="next" aria-label="Next page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
-  </div>
+<nav class="bar" id="dock" aria-label="Reader controls">
+  <button class="bi" id="libBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.6l3.8 1 -3.9 14.8-3.8-1z"/></svg><span>Library</span></button>
+  <button class="bi" id="tocBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg><span>Contents</span></button>
+  <button class="play" id="play" aria-label="Play"><svg id="ico" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></button>
+  <button class="bi" id="voiceBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Voice</span><b class="badge" id="speed" hidden>1×</b></button>
+  <button class="bi" id="setBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9.5"/><circle cx="7.6" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="16.4" cy="12" r="1.25" fill="currentColor" stroke="none"/></svg><span>More</span></button>
+</nav>
+<div class="scrub" id="scrub">
+  <div class="tip glass"><span id="chap">Sample</span><span id="pgOf">1 of 2</span></div>
+  <input type="range" id="slider" min="1" max="2" value="1" aria-label="Go to page">
 </div>
 
 <button class="back glass" id="backBtn" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg><span id="backTxt">Back to page 1</span></button>
@@ -203,12 +235,15 @@ body.away .scrub{transform:none;max-height:0;margin-bottom:0}
     <button class="q" id="bmBtn" aria-label="Bookmark this page" aria-pressed="false"><svg width="20" height="22" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 2h12a1 1 0 0 1 1 1v19l-7-5-7 5V3a1 1 0 0 1 1-1z"/></svg><span id="bmTxt">Bookmark page</span></button>
     <label class="q" aria-label="Open a PDF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Open a PDF<input type="file" id="file2" accept="application/pdf,.pdf"></label>
   </div>
+  <div class="it"><label>View</label><div class="seg"><button id="vPage" aria-pressed="true">Book page</button><button id="vText" aria-pressed="false">Text only</button></div></div>
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+</div>
+
+<div class="pop sheetset" id="vpop" hidden role="dialog" aria-label="Voice and speed">
   <div class="it"><label for="voice">Voice</label><div class="vrow"><select id="voice"></select><button id="vTest" class="vtest" aria-label="Hear this voice">Test</button></div>
     <label class="vall"><input type="checkbox" id="vAll"> Show all languages</label>
     <p class="vhint" id="vHint">Downloaded a new voice in Settings? Fully close Safari (or this app) and reopen it so it shows up here. Siri voices and Personal Voice can't be used by web apps.</p></div>
   <div class="it"><label>Speed</label><div class="seg four" id="speeds"></div></div>
-  <div class="it"><label>View</label><div class="seg"><button id="vPage" aria-pressed="true">Book page</button><button id="vText" aria-pressed="false">Text only</button></div></div>
-  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -265,51 +300,115 @@ async function pdfData(n){
 
 
 /* ---------- drawing ---------- */
-function canvasFor(d,sheet){
-  if(task){try{task.cancel()}catch(e){}}
-  const cssW=sheet.clientWidth||600,dpr=Math.min(2.5,window.devicePixelRatio||1);
-  const vp=d.page.getViewport({scale:cssW/d.w*dpr});
-  const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);
-  const old=sheet.querySelector('canvas');
-  task=d.page.render({canvasContext:c.getContext('2d'),viewport:vp});
-  task.promise.then(()=>{old?old.replaceWith(c):sheet.prepend(c);shown=cssW}).catch(()=>{});
-}
 function paintSlider(){const s=$('slider'),mx=+s.max||1,v=+s.value||1;s.style.setProperty('--p',(mx>1?(v-1)/(mx-1)*100:0)+'%')}
-(function(){const d=document.getElementById('dock'),t=document.getElementById('top');if(!window.ResizeObserver||!d)return;const ro=new ResizeObserver(()=>{const r=document.documentElement.style;r.setProperty('--dockH',Math.round(d.getBoundingClientRect().height)+'px');r.setProperty('--hdr',Math.round(t.getBoundingClientRect().height-(parseFloat(getComputedStyle(t).paddingTop)-6))+'px')});ro.observe(d);ro.observe(t)})();
+let HB=52,BARH=96,SAFE_T=0;
+function measure(){const t=$('top'),d=$('dock');HB=t.offsetHeight;SAFE_T=Math.max(0,(parseFloat(getComputedStyle(t).paddingTop)||7)-7);
+  BARH=Math.max(0,Math.round(innerHeight-d.getBoundingClientRect().top));const r=document.documentElement.style;r.setProperty('--hdrB',HB+'px');r.setProperty('--dockH',BARH+'px')}
+measure();addEventListener('resize',measure);if(window.ResizeObserver)new ResizeObserver(measure).observe($('top'));
+const viewTop=()=>(document.body.classList.contains('away')||document.body.classList.contains('hdr-off')?SAFE_T:HB)+8;
 function chapterAt(p){let c=null;for(const o of outline)if(o.p<=p&&(!c||o.p>=c.p))c=o;return c}
+let vp=0,dragging=false;
+const here=()=>playing?pi:vp;
 function updateMeta(){
-  const c=chapterAt(pi);
-  $('where').textContent=(pdf?'':'Sample · ')+'Page '+(pi+1)+' of '+total;
-  $('pgOf').textContent=(pi+1)+' of '+total;$('chap').textContent=c?c.title:(pdf?'':'Sample');if(playing)mediaMeta();
-  $('slider').max=total;$('slider').value=pi+1;paintSlider();
-  $('prev').disabled=pi===0;$('next').disabled=pi>=total-1;
-  const on=bms().some(b=>b.p===pi);$('bmBtn').classList.toggle('on',on);$('bmBtn').setAttribute('aria-pressed',on);
+  const p=here(),c=chapterAt(p);
+  $('where').textContent=(pdf?'':'Sample · ')+'Page '+(p+1)+' of '+total+(pdf&&c?' · '+c.title:'');
+  $('pgOf').textContent=(p+1)+' of '+total;$('chap').textContent=c?c.title:(pdf?'':'Sample');if(playing)mediaMeta();
+  if(!dragging){$('slider').max=total;$('slider').value=p+1;paintSlider()}
+  const on=bms().some(b=>b.p===p);$('bmBtn').classList.toggle('on',on);$('bmBtn').setAttribute('aria-pressed',on);
   $('bmBtn').setAttribute('aria-label',on?'Remove bookmark':'Bookmark this page');$('bmTxt').textContent=on?'Bookmarked':'Bookmark page';
 }
-async function render(dir){
-  const my=++rtok;
-  const d=pdf?await pdfData(pi):sampleData(pi);
-  if(my!==rtok)return;
-  const box=$('text');box.textContent='';box.className=dir?'turn-'+dir:'';
-  words=[];sents=[];updateMeta();
-  const pageView=pdf&&view==='page';
-  d.tokens.forEach(t=>words.push({t:t.t,els:[]}));
-  if(pageView){
-    const sheet=document.createElement('div');sheet.className='sheet';sheet.style.aspectRatio=d.w+'/'+d.h;
-    const ov=document.createElement('div');ov.className='ov';
-    d.tokens.forEach((t,i)=>t.boxes.forEach(b=>{const s=document.createElement('span');s.className='pw';s.dataset.i=i;
-      s.style.cssText=`left:${b.x/d.w*100}%;top:${b.y/d.h*100}%;width:${b.w/d.w*100}%;height:${b.h/d.h*100}%`;ov.appendChild(s);words[i].els.push(s)}));
-    sheet.appendChild(ov);box.appendChild(sheet);canvasFor(d,sheet);
-  }else{
-    const pr=document.createElement('div');pr.className='prose';box.appendChild(pr);let p=null;
-    d.tokens.forEach((t,i)=>{if(!p||t.para){p=document.createElement('p');pr.appendChild(p)}else p.appendChild(document.createTextNode(' '));
-      const s=document.createElement('span');s.className='w';s.textContent=t.t;s.dataset.i=i;p.appendChild(s);words[i].els.push(s)});
-    if(!words.length){const m=document.createElement('div');m.className='msg';m.textContent='No readable text on this page.';pr.appendChild(m)}
+
+/* ---------- the book: every page stacked in one scroll, each built only as it nears the screen ---------- */
+let P=[],stackTok=0,userT=0;
+const pageView=()=>!!pdf&&view==='page';
+const IO=window.IntersectionObserver;
+const nearIO=IO?new IO(es=>es.forEach(e=>{if(e.isIntersecting)showPage(+e.target.dataset.p)}),{rootMargin:'120% 0px'}):null;
+const farIO=IO?new IO(es=>es.forEach(e=>{if(!e.isIntersecting)freePage(+e.target.dataset.p)}),{rootMargin:'260% 0px'}):null;
+async function buildStack(){
+  const my=++stackTok;nearIO&&nearIO.disconnect();farIO&&farIO.disconnect();
+  P.forEach(x=>{if(x.task)try{x.task.cancel()}catch(e){}});
+  let ar='1/1.414';
+  if(pdf){const d0=await pdfData(0);if(my!==stackTok)return;ar=d0.w+'/'+d0.h}
+  const box=$('text');box.textContent='';box.className='';P=[];
+  const frag=document.createDocumentFragment();
+  for(let n=0;n<total;n++){
+    const sec=document.createElement('section');sec.className='pg';sec.dataset.p=n;
+    const b=document.createElement('div');
+    if(pageView()){b.className='sheet';b.style.aspectRatio=ar}else b.className='prose ph';
+    const no=document.createElement('div');no.className='pgno';no.textContent=(n+1)+' / '+total;
+    sec.appendChild(b);sec.appendChild(no);frag.appendChild(sec);
+    P.push({sec,body:b,built:false,building:null,words:[],sents:[],task:null,cw:0});
   }
-  let s0=0;words.forEach((w,i)=>{const end=/[.!?]["')\]”’]*$/.test(w.t)||(i-s0>60&&/[,;:]$/.test(w.t))||i===words.length-1||(d.tokens[i+1]&&d.tokens[i+1].para);
-    if(end){sents.push([s0,i]);s0=i+1}});
+  box.appendChild(frag);
+  if(nearIO)P.forEach(x=>{nearIO.observe(x.sec);farIO.observe(x.sec)});
+  else for(let n=0;n<Math.min(total,40);n++)showPage(n);
 }
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const sh=document.querySelector('.sheet');if(sh&&pdf&&cache[pi]&&Math.abs(sh.clientWidth-shown)>30)canvasFor(cache[pi],sh)},250)});
+function showPage(n){ensurePage(n).then(x=>{if(x&&x.built)drawCanvas(n)})}
+function ensurePage(n){
+  const x=P[n];if(!x)return Promise.resolve(null);if(x.built)return Promise.resolve(x);if(x.building)return x.building;
+  const my=stackTok;
+  x.building=(async()=>{
+    const d=pdf?await pdfData(n):sampleData(n);
+    if(my!==stackTok||P[n]!==x){x.building=null;return null}
+    const before=x.sec.getBoundingClientRect(),b=x.body,ws=[],ss=[];
+    d.tokens.forEach(t=>ws.push({t:t.t,els:[]}));
+    if(pageView()){
+      b.style.aspectRatio=d.w+'/'+d.h;const old=b.querySelector('.ov');old&&old.remove();
+      const ov=document.createElement('div');ov.className='ov';
+      d.tokens.forEach((t,i)=>t.boxes.forEach(bx=>{const s=document.createElement('span');s.className='pw';s.dataset.i=i;s.dataset.p=n;
+        s.style.cssText=`left:${bx.x/d.w*100}%;top:${bx.y/d.h*100}%;width:${bx.w/d.w*100}%;height:${bx.h/d.h*100}%`;ov.appendChild(s);ws[i].els.push(s)}));
+      b.appendChild(ov);
+    }else{
+      b.textContent='';b.classList.remove('ph');let p=null;
+      d.tokens.forEach((t,i)=>{if(!p||t.para){p=document.createElement('p');b.appendChild(p)}else p.appendChild(document.createTextNode(' '));
+        const s=document.createElement('span');s.className='w';s.textContent=t.t;s.dataset.i=i;s.dataset.p=n;p.appendChild(s);ws[i].els.push(s)});
+      if(!ws.length){const m=document.createElement('div');m.className='msg';m.textContent='No readable text on this page.';b.appendChild(m)}
+    }
+    let s0=0;ws.forEach((w,i)=>{const end=/[.!?]["')\]”’]*$/.test(w.t)||(i-s0>60&&/[,;:]$/.test(w.t))||i===ws.length-1||(d.tokens[i+1]&&d.tokens[i+1].para);
+      if(end){ss.push([s0,i]);s0=i+1}});
+    x.words=ws;x.sents=ss;x.built=true;x.building=null;
+    // keep what's on screen still when a page above it changes height (Safari has no scroll anchoring)
+    if(before.top<0){const dh=x.sec.getBoundingClientRect().height-before.height;if(Math.abs(dh)>1)window.scrollBy(0,dh)}
+    return x;
+  })();
+  return x.building;
+}
+function drawCanvas(n){
+  const x=P[n],d=cache[n];if(!x||!x.built||!pageView()||!d||x.task)return;
+  const cssW=x.body.clientWidth||600;if(x.cw&&Math.abs(x.cw-cssW)<30)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1),v=d.page.getViewport({scale:cssW/d.w*dpr});
+  const c=document.createElement('canvas');c.width=Math.floor(v.width);c.height=Math.floor(v.height);
+  const t=d.page.render({canvasContext:c.getContext('2d'),viewport:v});x.task=t;
+  t.promise.then(()=>{x.task=null;if(P[n]!==x||!x.built){c.width=c.height=0;return}
+    const old=x.body.querySelector('canvas');if(old){old.width=old.height=0;old.replaceWith(c)}else x.body.prepend(c);x.cw=cssW})
+   .catch(()=>{x.task=null;c.width=c.height=0});
+}
+function freePage(n){
+  const x=P[n];if(!x||!pageView()||n===pi||n===pi+1)return;
+  if(x.task){try{x.task.cancel()}catch(e){}x.task=null}
+  const c=x.body.querySelector('canvas');if(c){c.width=c.height=0;c.remove()}x.cw=0;
+  if(x.built){const ov=x.body.querySelector('.ov');ov&&ov.remove();x.built=false;x.words=[];x.sents=[];try{cache[n]&&cache[n].page.cleanup()}catch(e){}}
+}
+function activate(n){clearMarks();pi=n;const x=P[n];words=x&&x.built?x.words:[];sents=x&&x.built?x.sents:[];cur=-1;updateMeta();if(n+1<total)ensurePage(n+1)}
+async function setActive(n){clearMarks();pi=n;await ensurePage(n);if(pi===n)activate(n)}
+function pageAtY(y){if(!P.length)return 0;let lo=0,hi=P.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(P[m].sec.getBoundingClientRect().top<=y)lo=m;else hi=m-1}return lo}
+function scrollToPage(n,frac){const x=P[n];if(!x)return;const r=x.sec.getBoundingClientRect();
+  window.scrollTo({top:Math.max(0,scrollY+r.top-viewTop()+(frac||0)*r.height),behavior:'auto'});vp=n;updateMeta()}
+function onScreen(el){if(!el)return false;const r=el.getBoundingClientRect();return r.bottom>viewTop()&&r.top<innerHeight-BARH}
+function firstVisible(){const top=viewTop(),bot=innerHeight-BARH,a=pageAtY(top);
+  for(let n=a;n<=Math.min(P.length-1,a+2);n++){const x=P[n];if(!x.built)continue;
+    for(let i=0;i<x.words.length;i++){const el=x.words[i].els[0];if(!el)continue;const r=el.getBoundingClientRect();if(r.top>=top-2&&r.top<bot)return{p:n,i}}}
+  return null}
+let lastY=0,sRaf=0,sT;
+addEventListener('scroll',()=>{const y=scrollY,dy=y-lastY;lastY=y;
+  if(!playing){if(dy>6&&y>60)document.body.classList.add('hdr-off');else if(dy<-6||y<60)document.body.classList.remove('hdr-off')}
+  if(!sRaf)sRaf=requestAnimationFrame(()=>{sRaf=0;const n=pageAtY(innerHeight*.35);if(n!==vp){vp=n;updateMeta()}});
+  clearTimeout(sT);sT=setTimeout(()=>{if(playing||!P[vp])return;if(cur>=0&&words[cur]&&onScreen(words[cur].els[0]))return;
+    const r=P[vp].sec.getBoundingClientRect();st.set('pos:'+bookKey,{p:vp,w:0,y:Math.max(0,Math.min(.95,(viewTop()-r.top)/r.height))})},500)},{passive:true});
+// a finger or wheel moving the page means "let me look around": stop following the voice for a few seconds
+const looking=e=>{if(!e.target.closest||!e.target.closest('.bar,.scrub,.pop,.panel'))userT=Date.now()};
+addEventListener('touchmove',looking,{passive:true});addEventListener('wheel',looking,{passive:true});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{P.forEach((x,n)=>{if(x.built&&x.cw&&Math.abs(x.body.clientWidth-x.cw)>30)drawCanvas(n)})},250)});
 
 /* ---------- highlighting ---------- */
 const cls=(k,c,on)=>words[k]&&words[k].els.forEach(e=>e.classList.toggle(c,on));
@@ -319,9 +418,13 @@ function mark(i){
   if(cur>=0)cls(cur,'now',false);
   for(let k=Math.max(0,cur);k<i;k++)cls(k,'said',true);
   cur=i;cls(i,'now',true);
-  const el=words[i].els[0];if(!el)return;
-  const r=el.getBoundingClientRect(),h=innerHeight;
-  if(r.top<80||r.bottom>h-170)el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  const el=words[i].els[0];if(!el||Date.now()-userT<6000)return;follow(el);
+}
+// keep the line being read a third of the way down the screen, so the book scrolls up as the voice reads on
+function follow(el,now){
+  const r=el.getBoundingClientRect(),top=viewTop(),span=innerHeight-BARH-top;
+  if(now||r.top<top+4||r.bottom>top+span*.52){const dy=r.top-(top+span*.32);
+    if(Math.abs(dy)>4)window.scrollBy({top:dy,behavior:now||matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 }
 const sentOf=i=>sents.findIndex(s=>i>=s[0]&&i<=s[1]);
 function lit(a,b,on){for(let k=a;k<=b;k++)cls(k,'s',on)}
@@ -411,7 +514,9 @@ function backToSentence(){
 function play(){
   toast('');
   if(engine()==='claude'&&ttsState==='paused'){setPlaying(true);tts.resume().catch(()=>{});return}
-  setPlaying(true);let i=cur<0?0:cur;if(i>=words.length)i=0;
+  let i=cur<0?0:cur;
+  if(!(cur>=0&&words[cur]&&onScreen(words[cur].els[0]))){const f=firstVisible();if(f){if(f.p!==pi){halt();activate(f.p)}i=f.i;clearMarks()}}
+  setPlaying(true);if(i>=words.length)i=0;
   for(let k=i;k<words.length;k++)cls(k,'said',false);
   cur=i-1;speakFrom(i);
 }
@@ -429,33 +534,37 @@ function skip(dir){
   if(si>=sents.length){goPage(pi+1,playing);return}
   if(playing)startAt(sents[si][0]);else{halt();clearMarks();for(let k=0;k<sents[si][0];k++)cls(k,'said',true);cur=sents[si][0];cls(cur,'now',true);mark(cur)}
 }
-async function goPage(n,keep){
-  if(n<0||n>=total||(n===pi&&words.length))return;
-  const go=keep&&playing,dir=n>pi?'next':'prev';if(!go)halt();
-  pi=n;cur=-1;await render(dir);save(0);window.scrollTo({top:0,behavior:'auto'});
+async function goPage(n,keep,stay){
+  if(n<0||n>=total)return;
+  const go=keep&&playing;if(!go)halt();
+  if(!stay)scrollToPage(n);
+  await setActive(n);save(0);
   if(go){token++;speakFrom(0)}else setPlaying(false);
 }
-function jump(n){if(n===pi)return;lastSpot=pi;$('backTxt').textContent='Back to page '+(pi+1);$('backBtn').hidden=false;goPage(n,playing)}
-function nextPage(auto){if(pi<total-1)goPage(pi+1,true);else{setPlaying(false);if(auto)toast('The end. Tap any word to hear it again.')}}
+function jump(n){const h=here();if(n===h)return;lastSpot=h;$('backTxt').textContent='Back to page '+(h+1);$('backBtn').hidden=false;goPage(n,playing)}
+function nextPage(auto){if(pi<total-1)goPage(pi+1,true,true);else{setPlaying(false);if(auto)toast('The end. Tap any word to hear it again.')}}
 function save(w){st.set('pos:'+bookKey,{p:pi,w})}
 
 /* ---------- chrome: hide while reading ---------- */
 let awayT;
-function showUI(){document.body.classList.remove('away');clearTimeout(awayT);if(playing)awaySoon()}
-function awaySoon(){clearTimeout(awayT);awayT=setTimeout(()=>{if(playing&&$('panel').hidden&&$('pop').hidden)document.body.classList.add('away')},2800)}
+function showUI(){document.body.classList.remove('away','hdr-off');clearTimeout(awayT);if(playing)awaySoon()}
+function awaySoon(){clearTimeout(awayT);awayT=setTimeout(()=>{if(playing&&$('panel').hidden&&$('pop').hidden&&$('vpop').hidden)document.body.classList.add('away')},2800)}
 $('main').addEventListener('click',e=>{if(e.target.closest('[data-i]'))return;document.body.classList.contains('away')?showUI():(playing&&document.body.classList.add('away'))});
 addEventListener('mousemove',e=>{if(e.clientY<90||e.clientY>innerHeight-150)showUI()});
 
 /* ---------- bookmarks ---------- */
 const bms=()=>st.get('bm:'+bookKey)||[];
-function snippet(){return words.slice(0,14).map(w=>w.t).join(' ')}
-$('bmBtn').onclick=()=>{let b=bms();const has=b.some(x=>x.p===pi);
-  if(has)b=b.filter(x=>x.p!==pi);else b.push({p:pi,s:snippet(),c:(chapterAt(pi)||{}).title||'',d:Date.now()});
-  b.sort((a,c)=>a.p-c.p);st.set('bm:'+bookKey,b);updateMeta();toast(has?'Bookmark removed':'Page '+(pi+1)+' bookmarked');if(!$('panel').hidden)drawList()};
+function snippet(p){const x=P[p];return x&&x.words.length?x.words.slice(0,14).map(w=>w.t).join(' '):''}
+$('bmBtn').onclick=()=>{const pg=here();let b=bms();const has=b.some(x=>x.p===pg);
+  if(has)b=b.filter(x=>x.p!==pg);else b.push({p:pg,s:snippet(pg),c:(chapterAt(pg)||{}).title||'',d:Date.now()});
+  b.sort((a,c)=>a.p-c.p);st.set('bm:'+bookKey,b);updateMeta();toast(has?'Bookmark removed':'Page '+(pg+1)+' bookmarked');if(!$('panel').hidden)drawList()};
 
 /* ---------- contents panel ---------- */
-function openPanel(t){tab=t||tab;$('panel').hidden=false;$('scrim').hidden=false;$('pop').hidden=true;drawList();showUI()}
-function closeAll(){$('panel').hidden=true;$('pop').hidden=true;$('scrim').hidden=true;if(playing)awaySoon()}
+function openPanel(t){tab=t||tab;$('panel').hidden=false;$('scrim').hidden=false;$('scrim').style.background='';$('pop').hidden=true;$('vpop').hidden=true;drawList();showUI()}
+function closeAll(){$('panel').hidden=true;$('pop').hidden=true;$('vpop').hidden=true;$('scrim').hidden=true;syncBar();if(playing)awaySoon()}
+function syncBar(){const pn=!$('panel').hidden;$('libBtn').setAttribute('aria-pressed',pn&&tab==='l');$('tocBtn').setAttribute('aria-pressed',pn&&tab!=='l');
+  $('voiceBtn').setAttribute('aria-pressed',!$('vpop').hidden);$('setBtn').setAttribute('aria-pressed',!$('pop').hidden)}
+function sheet(id){const o=$(id).hidden;closeAll();if(o){$(id).hidden=false;$('scrim').hidden=false;$('scrim').style.background='transparent';showUI()}syncBar()}
 function row(title,sub,n,curr,onGo,onX){
   const r=document.createElement('div');r.className='row'+(curr?' cur':'');
   const b=document.createElement('button');b.className='t';b.style.textAlign='left';b.style.padding='0';
@@ -468,25 +577,25 @@ function row(title,sub,n,curr,onGo,onX){
 }
 function drawList(){
   $('tabL').setAttribute('aria-pressed',tab==='l');$('tabC').setAttribute('aria-pressed',tab==='c');$('tabB').setAttribute('aria-pressed',tab==='b');
-  $('panelTitle').textContent=tab==='l'?'Library':tab==='c'?'Contents':'Bookmarks';
+  $('panelTitle').textContent=tab==='l'?'Library':tab==='c'?'Contents':'Bookmarks';syncBar();
   const L=$('list');L.textContent='';
   if(tab==='l'){drawLibrary(L);return}
   if(tab==='c'){
     if(!pdf){L.innerHTML='<div class="empty">Open a PDF to see its chapters here.</div>'}
     else if(!outline.length){const e=document.createElement('div');e.className='empty';e.textContent="This PDF doesn't include a chapter list. Jump to any page instead.";L.appendChild(e)}
-    else{const c=chapterAt(pi);outline.forEach(o=>{const r=row(o.title,'',o.p+1,o===c,()=>{closeAll();jump(o.p)});r.querySelector('.t').style.paddingLeft=(o.depth*16)+'px';if(o.depth)r.querySelector('b').style.fontWeight=o===c?'600':'400';L.appendChild(r)})}
+    else{const c=chapterAt(here());outline.forEach(o=>{const r=row(o.title,'',o.p+1,o===c,()=>{closeAll();jump(o.p)});r.querySelector('.t').style.paddingLeft=(o.depth*16)+'px';if(o.depth)r.querySelector('b').style.fontWeight=o===c?'600':'400';L.appendChild(r)})}
     if(pdf){const g=document.createElement('form');g.className='goto';g.innerHTML='<input id="gp" type="number" min="1" inputmode="numeric" aria-label="Page number"><button class="btn" type="submit">Go to page</button>';
       g.querySelector('input').max=total;g.querySelector('input').placeholder='1–'+total;
       g.onsubmit=e=>{e.preventDefault();const n=Math.round(+g.querySelector('input').value)-1;if(n>=0&&n<total){closeAll();jump(n)}};L.appendChild(g)}
   }else{
     const b=bms();
-    if(!b.length){L.innerHTML='<div class="empty">No bookmarks yet. Tap the ribbon at the top to save a page.</div>';return}
-    b.forEach(x=>L.appendChild(row(x.c||('Page '+(x.p+1)),x.s,x.p+1,x.p===pi,()=>{closeAll();jump(x.p)},()=>{st.set('bm:'+bookKey,bms().filter(y=>y.p!==x.p));updateMeta();drawList()})));
+    if(!b.length){L.innerHTML='<div class="empty">No bookmarks yet. Tap More, then Bookmark page, to save the page you’re on.</div>';return}
+    b.forEach(x=>L.appendChild(row(x.c||('Page '+(x.p+1)),x.s,x.p+1,x.p===here(),()=>{closeAll();jump(x.p)},()=>{st.set('bm:'+bookKey,bms().filter(y=>y.p!==x.p));updateMeta();drawList()})));
   }
 }
-$('tocBtn').onclick=()=>openPanel();$('closePanel').onclick=closeAll;$('scrim').onclick=closeAll;
+$('tocBtn').onclick=()=>openPanel(tab==='l'?'c':tab);$('closePanel').onclick=closeAll;$('scrim').onclick=closeAll;
 $('tabC').onclick=()=>{tab='c';drawList()};$('tabL').onclick=()=>{tab='l';drawList()};$('libBtn').onclick=()=>openPanel('l');$('tabB').onclick=()=>{tab='b';drawList()};
-$('setBtn').onclick=()=>{const o=$('pop').hidden;closeAll();if(o){$('pop').hidden=false;$('scrim').hidden=false;$('scrim').style.background='transparent'}};
+$('setBtn').onclick=()=>sheet('pop');$('voiceBtn').onclick=()=>sheet('vpop');
 $('scrim').addEventListener('click',()=>$('scrim').style.background='');
 $('backBtn').onclick=()=>{$('backBtn').hidden=true;if(lastSpot!==null)goPage(lastSpot,playing);lastSpot=null};
 async function loadOutline(){
@@ -501,31 +610,28 @@ async function loadOutline(){
 
 /* ---------- controls ---------- */
 $('play').onclick=()=>playing?pause():play();
-$('prev').onclick=()=>goPage(pi-1,playing);$('next').onclick=()=>goPage(pi+1,playing);
-$('back15').onclick=()=>skip(-1);$('fwd15').onclick=()=>skip(1);
-$('slider').oninput=()=>{paintSlider();const n=+$('slider').value-1;$('pgOf').textContent=(n+1)+' of '+total;const c=chapterAt(n);$('chap').textContent=c?c.title:''};
-$('slider').onchange=()=>jump(+$('slider').value-1);
-$('text').addEventListener('click',e=>{const w=e.target.closest('[data-i]');if(w)startAt(+w.dataset.i)});
+$('slider').oninput=()=>{dragging=true;$('scrub').classList.add('drag');paintSlider();const n=+$('slider').value-1;$('pgOf').textContent=(n+1)+' of '+total;const c=chapterAt(n);$('chap').textContent=c?c.title:''};
+$('slider').onchange=()=>{dragging=false;$('scrub').classList.remove('drag');jump(+$('slider').value-1)};
+['pointerup','touchend','blur'].forEach(t=>$('slider').addEventListener(t,()=>setTimeout(()=>{if(!dragging)$('scrub').classList.remove('drag')},0)));
+$('text').addEventListener('click',e=>{const w=e.target.closest('[data-i]');if(!w)return;const p=+w.dataset.p;if(p!==pi){halt();activate(p)}startAt(+w.dataset.i)});
 function setView(v){view=v;$('vPage').setAttribute('aria-pressed',v==='page');$('vText').setAttribute('aria-pressed',v==='text');st.set('view',v);
-  const keep=cur,si=sentOf(cur),was=playing;halt();render().then(()=>{if(was){cur=-1;speakFrom(si>=0?sents[si][0]:0)}else if(keep>=0){for(let k=0;k<keep;k++)cls(k,'said',true);cur=keep;cls(keep,'now',true)}})}
+  const keep=cur,si=sentOf(cur),was=playing,p=playing||cur>=0?pi:vp;halt();
+  buildStack().then(async()=>{scrollToPage(p);await setActive(p);scrollToPage(p);
+    if(was){cur=-1;const k=si>=0&&sents[si]?sents[si][0]:0;speakFrom(k);words[k]&&follow(words[k].els[0],true)}
+    else if(keep>=0&&words[keep]){for(let k=0;k<keep;k++)cls(k,'said',true);cur=keep;cls(keep,'now',true);follow(words[keep].els[0],true)}})}
 $('vPage').onclick=()=>setView('page');$('vText').onclick=()=>setView('text');
 function speeds(){return engine()==='claude'?[.8,1,1.25,1.5]:[.75,1,1.5,2]}
 function fmt(r){return (+r.toFixed(2)).toString()+'×'}
-function setSpeed(r){speed=r;st.set('rate',r);$('speed').textContent=fmt(r);
+function setSpeed(r){speed=r;st.set('rate',r);$('speed').textContent=fmt(r);$('speed').hidden=Math.abs(r-1)<.01;
   $('speeds').textContent='';speeds().forEach(v=>{const b=document.createElement('button');b.textContent=fmt(v);b.setAttribute('aria-pressed',Math.abs(v-r)<.01);b.onclick=()=>setSpeed(v);$('speeds').appendChild(b)});
   if(tts)tts.setRate?.(Math.min(1.5,Math.max(.7,r))).catch?.(()=>{});
   if(playing&&engine()==='device'){const si=sentOf(cur);startAt(si>=0?sents[si][0]:0)}}
-$('speed').onclick=()=>{const s=speeds();let i=s.findIndex(v=>Math.abs(v-speed)<.01);setSpeed(s[(i+1)%s.length])};
 function buildRange(){const s=speeds();if(!s.some(v=>Math.abs(v-speed)<.01))setSpeed(1);else setSpeed(speed)}
 $('voice').onchange=()=>{st.set('voice',$('voice').value);buildRange();if(playing){halt();lit(0,words.length-1,false);backToSentence();const i=Math.max(0,cur);cur=i-1;speakFrom(i)}};
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;
-  if(e.key==='Escape'&&(!$('panel').hidden||!$('pop').hidden)){e.preventDefault();closeAll();return}
+  if(e.key==='Escape'&&(!$('panel').hidden||!$('pop').hidden||!$('vpop').hidden)){e.preventDefault();closeAll();return}
   if(e.code==='Space'){e.preventDefault();$('play').click()}
-  if(e.key==='ArrowRight')goPage(pi+1,playing);if(e.key==='ArrowLeft')goPage(pi-1,playing)});
-let tx0=null,ty0=0;
-$('main').addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;ty0=e.touches[0].clientY},{passive:true});
-$('main').addEventListener('touchend',e=>{if(tx0===null)return;const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;tx0=null;
-  if(Math.abs(dx)>60&&Math.abs(dy)<50)goPage(pi+(dx<0?1:-1),playing)},{passive:true});
+  if(e.key==='ArrowRight')goPage(here()+1,playing);if(e.key==='ArrowLeft')goPage(here()-1,playing)});
 
 const CV=[['','Your Claude voice'],['buttery','Buttery'],['airy','Airy'],['glassy','Glassy'],['rounded','Rounded']];
 /* ---------- device voices ---------- */
@@ -571,7 +677,6 @@ const r0=+st.get('rate');speed=r0>0?r0:1;setSpeed(speed);
 if(st.get('view')==='text')view='text';
 $('vPage').setAttribute('aria-pressed',view==='page');$('vText').setAttribute('aria-pressed',view==='text');
 
-$('sndSlot').hidden=true; // Claude voices only exist inside claude.ai; this app uses the device's own voices
 
 
 /* ---------- library: books saved on this device (IndexedDB) ---------- */
@@ -619,6 +724,11 @@ async function drawLibrary(L){
   }catch(e){f.textContent='Your books stay on this device. Nothing is uploaded anywhere.'}
 }
 
+async function restoreAt(pos){
+  const p=pos&&pos.p<total?pos.p:0;scrollToPage(p);await setActive(p);
+  if(pos&&pos.w>0&&pos.w<words.length){for(let k=0;k<pos.w;k++)cls(k,'said',true);cur=pos.w;cls(cur,'now',true);scrollToPage(p);follow(words[cur].els[0],true);return true}
+  scrollToPage(p,pos&&pos.y||0);return false;
+}
 async function openPdf(file,fromLib){
   if(!file)return;closeAll();
   if(!window.pdfjsLib){toast("The PDF reader didn't load. Check your connection and refresh.");return}
@@ -630,9 +740,9 @@ async function openPdf(file,fromLib){
     try{const m=await doc.getMetadata();const t=m&&m.info&&m.info.Title;if(t&&t.trim().length>2)$('name').textContent=t.trim()}catch(e){}
     await loadOutline();
     saveBook(file,$('name').textContent,total);
-    const pos=st.get('pos:'+bookKey);pi=pos&&pos.p<total?pos.p:0;cur=-1;await render();
-    if(pos&&pos.w>0&&pos.w<words.length){for(let k=0;k<pos.w;k++)cls(k,'said',true);cur=pos.w;cls(cur,'now',true);toast('Picked up where you left off')}
-    else toast(outline.length?'Tap any word to start reading. Contents are in the top left.':'Tap any word to start reading.');
+    pi=0;vp=0;cur=-1;words=[];sents=[];await buildStack();
+    const pos=st.get('pos:'+bookKey);await restoreAt(pos);
+    toast(pos&&(pos.p>0||pos.w>0)?'Picked up where you left off':outline.length?'Tap any word to start reading. Chapters are under Contents.':'Tap any word to start reading.');
   }catch(err){$('text').innerHTML='';const d=document.createElement('div');d.className='msg';d.textContent="Couldn't open that file. Make sure it's a PDF that isn't password protected.";$('text').appendChild(d)}
 }
 $('file').onchange=e=>openPdf(e.target.files[0]);
@@ -642,8 +752,8 @@ const mn=$('main');
 ['dragleave','drop'].forEach(t=>mn.addEventListener(t,e=>{e.preventDefault();$('text').classList.remove('drop')}));
 mn.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)openPdf(f)});
 addEventListener('beforeunload',()=>synth&&synth.cancel());
-render().then(async()=>{let n=0;try{n=(await DB.all()).length}catch(e){}
-  if(n){openPanel('l')}else toast('Tap any word to start, or open your own PDF from the menu at the top right.')});
+buildStack().then(()=>restoreAt(st.get('pos:sample'))).then(async()=>{let n=0;try{n=(await DB.all()).length}catch(e){}
+  if(n){openPanel('l')}else toast('Tap any word to start, or add your own PDF from Library.')});
 }
 </script>
 
