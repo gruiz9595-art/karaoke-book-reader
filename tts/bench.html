@@ -17,8 +17,7 @@ async function bench(prefer,model){
 window.done=false;
 (async()=>{log('gpu='+!!navigator.gpu+' coi='+crossOriginIsolated+' cores='+navigator.hardwareConcurrency);
 const q=new URLSearchParams(location.search);
-if(q.has('wasm'))try{await bench('wasm')}catch(e){log('wasm fail '+e)}
-if(q.has('gpu8'))try{await bench('webgpu')}catch(e){log('webgpu fail '+e)}
-if(q.has('gpu'))try{await bench('webgpu',{name:'test/fp16.onnx',parts:['test/fp16.part0','test/fp16.part1']})}catch(e){log('webgpu fail '+e)}
+try{await bench('wasm')}catch(e){log('wasm fail '+e)}
+
 window.done=true;log('done')})();
 </script>

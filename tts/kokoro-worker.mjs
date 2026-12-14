@@ -2,7 +2,7 @@
 //  in : {type:'load'} | {type:'gen', id, text, voice:'af_heart'|'am_michael', speed}
 //  out: {type:'progress', loaded, total} | {type:'ready', backend} | {type:'error', msg}
 //       {type:'audio', id, pcm(Float32Array 24k), ms}
-import * as ort from './ort/ort.webgpu.min.mjs';
+import * as ort from './ort/ort.wasm.min.mjs';
 import { phonemize, tokenize } from './kokoro-core.mjs';
 
 const BASE = new URL('./', import.meta.url).href;
@@ -46,7 +46,7 @@ async function load(prefer, model) {
   vocab = await (await fetch(BASE + 'vocab.json')).json();
   const [modelBuf] = await Promise.all([model ? fetchModel(BASE + model.name, model.parts) : fetchModel(MODEL_URL), getVoice('af_heart'), getVoice('am_michael')]);
   // WebGPU runs this int8 model about 8x slower than the CPU path (measured in Chrome), so use wasm.
-  const tries = prefer === 'webgpu' && self.navigator && navigator.gpu ? ['webgpu', 'wasm'] : ['wasm'];
+  const tries = ['wasm']; // measured: the graphics-chip path is no faster for this model, and fp16 breaks it
   let err;
   for (const ep of tries) {
     try { session = await ort.InferenceSession.create(modelBuf, { executionProviders: [ep], graphOptimizationLevel: 'all' });
@@ -54,7 +54,9 @@ async function load(prefer, model) {
   }
   if (!session) throw err || new Error('Could not start the voice');
   // warm up with a tiny input so the first real sentence isn't slow to start
+  // warm up: the first full-length sentence runs several times slower than later ones, so pay that before reading
   await run('Hi.', 'af_heart', 1).catch(() => {});
+  await run('She looked around the quiet room, then picked up the book and began to read the first page aloud.', 'af_heart', 1).catch(() => {});
   post({ type: 'ready', backend, threads: ort.env.wasm.numThreads, coi: self.crossOriginIsolated });
 }
 
