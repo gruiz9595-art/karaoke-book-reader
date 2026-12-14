@@ -374,7 +374,7 @@ function ensurePage(n){
     // keep what's on screen still when a page above it changes height (Safari has no scroll anchoring)
     if(before.top<0){const dh=x.sec.getBoundingClientRect().height-before.height;if(Math.abs(dh)>1)window.scrollBy(0,dh)}
     return x;
-  })();
+  })().catch(err=>{console.warn('page '+(n+1)+" couldn't be read",err);if(P[n]===x)x.building=null;return null});
   return x.building;
 }
 function drawCanvas(n){
@@ -432,7 +432,10 @@ function follow(el,now){
 }
 const sentOf=i=>sents.findIndex(s=>i>=s[0]&&i<=s[1]);
 function lit(a,b,on){for(let k=a;k<=b;k++)cls(k,'s',on)}
-function speakFrom(i){if(!words.length){setTimeout(()=>{if(playing)nextPage(true)},600);return}
+// pages with no text (blank or scanned) are skipped, but a run of them means the PDF has no text to read
+let emptyRun=0;const NO_TEXT="This PDF's pages are pictures with no text the reader can find (it may be scanned), so they can't be read aloud.";
+function speakFrom(i){if(!words.length){if(++emptyRun>=5){emptyRun=0;setPlaying(false);toast(NO_TEXT);return}setTimeout(()=>{if(playing)nextPage(true)},600);return}
+  emptyRun=0;
   const e=engine();if(e==='kokoro')kokoroFrom(i);else if(e==='claude')claudeFrom(i);else deviceFrom(i)}
 
 /* ---------- Claude voice ---------- */
@@ -588,7 +591,8 @@ function kTimes(pcm,c){
   const tot=w.reduce((x,y)=>x+y,0)+p.slice(0,-1).reduce((x,y)=>x+y,0)||1;
   const T=[];let acc=0;for(let k=0;k<w.length;k++){T.push(Math.max(0,(s+(e-s)*acc/tot)/24000-.04));acc+=w[k]+p[k]}
   return T}
-function kSilence(){keepAlive.onended=null;if(keepAlive.src!==SIL){keepAlive.loop=true;keepAlive.src=SIL}if(playing)audioOn()}
+let kUrl=null;function kFree(){if(kUrl){URL.revokeObjectURL(kUrl);kUrl=null}}
+function kSilence(){keepAlive.onended=null;if(keepAlive.src!==SIL){keepAlive.loop=true;keepAlive.src=SIL}kFree();if(playing)audioOn()}
 function kStop(){kPaused=false;clearTimeout(kWT);if(kState==='ready')kDl(-1);kCur=null;cancelAnimationFrame(kRaf);kAfter=null;kSilence()}
 function kTick(){cancelAnimationFrame(kRaf);const f=()=>{if(!kCur||kCur.my!==token)return;const t=keepAlive.currentTime,T=kCur.T;
     let k=0;while(k+1<T.length&&T[k+1]<=t)k++;mark(kCur.c.a+k);if(!keepAlive.paused)kRaf=requestAnimationFrame(f)};kRaf=requestAnimationFrame(f)}
@@ -627,9 +631,9 @@ async function kRun(my,q,n){
   clearTimeout(kWT);if(kState==='ready')kDl(-1);
   if(my!==token)return;
   if(!r.pcm||r.pcm.length<240){fin();return kRun(my,q,n+1)}
-  const url=URL.createObjectURL(wavBlob(r.pcm));
+  kFree();const url=kUrl=URL.createObjectURL(wavBlob(r.pcm));
   kCur={c,T:kTimes(r.pcm,c),my};
-  keepAlive.onended=()=>{keepAlive.onended=null;URL.revokeObjectURL(url);if(my!==token)return;kCur=null;fin();kRun(my,q,n+1)};
+  keepAlive.onended=()=>{keepAlive.onended=null;kFree();if(my!==token)return;kCur=null;fin();kRun(my,q,n+1)};
   keepAlive.loop=false;keepAlive.src=url;
   if(playing)kPlayClip(my);
   kTick();
@@ -730,7 +734,7 @@ async function goPage(n,keep,stay){
   if(go){token++;speakFrom(0)}else setPlaying(false);
 }
 function jump(n){const h=here();if(n===h)return;lastSpot=h;$('backTxt').textContent='Back to page '+(h+1);$('backBtn').hidden=false;goPage(n,playing)}
-function nextPage(auto){kD("nextPage from "+pi);if(pi<total-1)goPage(pi+1,true,true);else{setPlaying(false);if(auto)toast('The end. Tap any word to hear it again.')}}
+function nextPage(auto){kD("nextPage from "+pi);if(pi<total-1)goPage(pi+1,true,true);else{setPlaying(false);const none=emptyRun>=Math.min(5,total);emptyRun=0;if(auto)toast(none?NO_TEXT:'The end. Tap any word to hear it again.')}}
 function save(w){st.set('pos:'+bookKey,{p:pi,w})}
 
 /* ---------- chrome: hide while reading ---------- */
@@ -895,7 +899,7 @@ async function deleteBook(b){
 }
 async function drawLibrary(L){
   const add=document.createElement('label');add.className='libadd';add.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add a PDF<input type="file" accept="application/pdf,.pdf">';
-  add.querySelector('input').onchange=e=>{closeAll();openPdf(e.target.files[0])};L.appendChild(add);
+  add.querySelector('input').onchange=e=>{const f=e.target.files[0];e.target.value='';closeAll();openPdf(f)};L.appendChild(add);
   let books=[];try{books=await DB.all()}catch(e){const d=document.createElement('div');d.className='empty';d.textContent="This browser can't save books. Try Safari or Chrome, not a private window.";L.appendChild(d);return}
   if(tab!=='l'||$('panel').hidden)return;
   if(!books.length){const d=document.createElement('div');d.className='empty';d.textContent='Books you open are saved here on this device, so you can come back to them anytime.';L.appendChild(d)}
@@ -934,8 +938,7 @@ async function openPdf(file,fromLib){
     toast(pos&&(pos.p>0||pos.w>0)?'Picked up where you left off':outline.length?'Tap any word to start reading. Chapters are under Contents.':'Tap any word to start reading.');
   }catch(err){$('text').innerHTML='';const d=document.createElement('div');d.className='msg';d.textContent="Couldn't open that file. Make sure it's a PDF that isn't password protected.";$('text').appendChild(d)}
 }
-$('file').onchange=e=>openPdf(e.target.files[0]);
-$('file2').onchange=e=>openPdf(e.target.files[0]);
+$('file').onchange=$('file2').onchange=e=>{const f=e.target.files[0];e.target.value='';openPdf(f)};
 const mn=$('main');
 ['dragenter','dragover'].forEach(t=>mn.addEventListener(t,e=>{e.preventDefault();$('text').classList.add('drop')}));
 ['dragleave','drop'].forEach(t=>mn.addEventListener(t,e=>{e.preventDefault();$('text').classList.remove('drop')}));

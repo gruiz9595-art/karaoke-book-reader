@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   // Network first for the page itself so updates show up; cache first for everything else.
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then(r => { if (r.ok && !url.pathname.endsWith('.html') || url.pathname.endsWith('/index.html')) { const c = r.clone(); caches.open(CACHE).then(x => x.put('./index.html', c)); } return iso(r); })
+    e.respondWith(fetch(e.request).then(r => { if (r.ok && (!url.pathname.endsWith('.html') || url.pathname.endsWith('/index.html'))) { const c = r.clone(); caches.open(CACHE).then(x => x.put('./index.html', c)); } return iso(r); })
       .catch(() => caches.match('./index.html').then(iso)));
     return;
   }
