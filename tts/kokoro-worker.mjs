@@ -2,15 +2,14 @@
 //  in : {type:'load'} | {type:'gen', id, text, voice:'af_heart'|'am_michael', speed}
 //  out: {type:'progress', loaded, total} | {type:'ready', backend} | {type:'error', msg}
 //       {type:'audio', id, pcm(Float32Array 24k), ms}
-import * as ort from './ort/ort.wasm.min.mjs';
+//  load may ask for ep:'webgpu' (the graphics chip) and measure:true (time a test sentence and report it).
 import { phonemize, tokenize } from './kokoro-core.mjs';
 
 const BASE = new URL('./', import.meta.url).href;
 const MODEL_URL = BASE + 'kokoro-int8.onnx';
 const MODEL_CACHE = 'kokoro-model-v1';
-ort.env.wasm.wasmPaths = BASE + 'ort/';
-ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-ort.env.wasm.proxy = false;
+let ort = null;
+const TEST = 'She looked around the quiet room, then picked up the book and began to read the first page aloud.';
 
 let session = null, vocab = null, backend = '';
 const voices = {};
@@ -42,22 +41,29 @@ async function getVoice(name) {
   return voices[name];
 }
 
-async function load(prefer, model) {
+async function load(ep, measure) {
+  ep = ep === 'webgpu' ? 'webgpu' : 'wasm';
+  if (ep === 'webgpu' && !(self.navigator && navigator.gpu)) throw new Error('no-gpu');
+  ort = await import(ep === 'webgpu' ? './ort/ort.webgpu.min.mjs' : './ort/ort.wasm.min.mjs');
+  ort.env.wasm.wasmPaths = BASE + 'ort/';
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  ort.env.wasm.proxy = false;
   vocab = await (await fetch(BASE + 'vocab.json')).json();
-  const [modelBuf] = await Promise.all([model ? fetchModel(BASE + model.name, model.parts) : fetchModel(MODEL_URL), getVoice('af_heart'), getVoice('am_michael')]);
-  // WebGPU runs this int8 model about 8x slower than the CPU path (measured in Chrome), so use wasm.
-  const tries = ['wasm']; // measured: the graphics-chip path is no faster for this model, and fp16 breaks it
-  let err;
-  for (const ep of tries) {
-    try { session = await ort.InferenceSession.create(modelBuf, { executionProviders: [ep], graphOptimizationLevel: 'all' });
-      backend = ep; break; } catch (e) { err = e; session = null; }
-  }
-  if (!session) throw err || new Error('Could not start the voice');
-  // warm up with a tiny input so the first real sentence isn't slow to start
+  const [modelBuf] = await Promise.all([fetchModel(MODEL_URL), getVoice('af_heart'), getVoice('am_michael')]);
+  session = await ort.InferenceSession.create(modelBuf, { executionProviders: [ep], graphOptimizationLevel: 'all' });
+  backend = ep;
   // warm up: the first full-length sentence runs several times slower than later ones, so pay that before reading
-  await run('Hi.', 'af_heart', 1).catch(() => {});
-  await run('She looked around the quiet room, then picked up the book and began to read the first page aloud.', 'af_heart', 1).catch(() => {});
-  post({ type: 'ready', backend, threads: ort.env.wasm.numThreads, coi: self.crossOriginIsolated });
+  await run('Hi.', 'af_heart', 1);
+  const w = await run(TEST, 'af_heart', 1);
+  // a broken build gives silence or far too much audio for this sentence (about 5 to 7 seconds)
+  const sec = w.length / 24000;
+  let bad = !(sec > 2.5 && sec < 14), peak = 0;
+  for (let i = 0; i < w.length; i += 7) { const x = Math.abs(w[i]); if (!(x <= 4)) { bad = true; break; } if (x > peak) peak = x; }
+  if (bad || peak < 0.02) throw new Error('bad-audio');
+  let ratio = 0;
+  if (measure) { const t0 = performance.now(); const a = await run(TEST, 'af_heart', 1); ratio = (performance.now() - t0) / 1000 / (a.length / 24000); }
+  post({ type: 'ready', backend, threads: ep === 'wasm' ? ort.env.wasm.numThreads : 0, coi: self.crossOriginIsolated,
+    cores: navigator.hardwareConcurrency || 0, ratio });
 }
 
 async function run(text, voice, speed) {
@@ -80,7 +86,7 @@ function post(m, t) { self.postMessage(m, t || []); }
 self.onmessage = (ev) => {
   const m = ev.data;
   if (m.type === 'load') {
-    chain = chain.then(() => load(m.prefer, m.model)).catch(e => post({ type: 'error', msg: String(e && e.message || e) }));
+    chain = chain.then(() => load(m.ep, m.measure)).catch(e => post({ type: 'error', msg: String(e && e.message || e) }));
   } else if (m.type === 'tok') {
     curTok = m.tok;
   } else if (m.type === 'gen') {

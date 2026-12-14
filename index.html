@@ -474,33 +474,58 @@ function onPos(ms,id){const m=meta[id];if(!m)return;lastMs[id]=ms;
    Speech is made on the phone and played as ordinary audio, so it plays with Silent mode on,
    like a podcast. The voice model downloads once (about 105 MB) and is kept for offline use. */
 const KV={female:'af_heart',male:'am_michael'},KMB=106;
-let kSpd=0,kN=0,kWT=0,kw=null,kState='off',kFail=false,kReq=0,kWait={},kGen=new Map(),kAfter=null,kCur=null,kRaf=0,kPaused=false,kCached=false;
+let kSpd=+st.get('kSpd')||0,kN=0,kEp=0,kFill=false,kHow=st.get('kHow')||null,kTrialW=0,kEP0=null,kWT=0,kw=null,kState='off',kFail=false,kReq=0,kWait={},kGen=new Map(),kAfter=null,kCur=null,kRaf=0,kPaused=false,kCached=false;
 const SIL=new URL('silence.mp3',location.href).href;
+const KAHEAD=150; // seconds of speech to keep made ahead of the reader, across into the next page
 function kOK(){return !kFail&&!!window.Worker&&!!window.WebAssembly}
 function kSex(){return st.get('sex')==='male'?'male':'female'}
 function kVoice(){return KV[kSex()]}
 function kInfo(){const n=$('kInfo');if(!n)return;
   n.textContent=kFail?"These voices couldn't start on this device, so the phone's own voice is reading. It stays quiet when Silent mode is on."
-    :kState==='ready'||kCached?'Female is Heart and Male is Michael. Both are saved on this device and work offline.'+(kN>=3?(kSpd<=1?' This device keeps up with reading speed.':' This device takes about '+kSpd.toFixed(1)+' seconds to make each second of speech, so there can be short pauses between sentences.'):'')
+    :kState==='ready'||kCached?'Female is Heart and Male is Michael. Both are saved on this device and work offline.'+(kSpd?(kSpd<=1.05?' This phone makes speech faster than it reads, so it reads without stopping.':' This phone takes about '+kSpd.toFixed(1)+' seconds to make each second of speech, so the reader gets ahead before it starts and stops now and then to catch up.'):'')+kHowTxt()
     :kState==='loading'?'Getting the voices ready…'
     :'Female is Heart and Male is Michael. The first play downloads them once (about '+KMB+' MB), then they work offline, even with Silent mode on.'}
+function kHowTxt(){const h=kHow;if(!h)return'';return h.backend==='webgpu'?" It's using the phone's graphics chip.":' It\'s using '+(h.threads||1)+' of the phone\'s '+(h.cores||'?')+' processor cores'+(h.coi?'':' (the browser allows only one here)')+'.'}
 function kDl(loaded,total,cached){const d=$('dl');
   if(loaded<0){d.hidden=true;return}
   d.hidden=false;const f=total?loaded/total:0;$('dlBar').style.width=Math.round((cached?1:f)*100)+'%';
   $('dlTxt').textContent=cached||f>=1?'Getting the voice ready…':'Downloading voices, '+Math.round(f*100)+'% of '+KMB+' MB';}
-function kStart(){
+// Which part of the phone makes speech fastest is tested once and remembered: the processor first, and if
+// that can't keep up and the phone has a graphics chip the browser can use, the graphics chip too.
+function kStart(ep,measure){
   if(kw||kFail)return;
+  if(!ep){ep=st.get('kEP')||'wasm';measure=!st.get('kEP')}
   try{kw=new Worker('tts/kokoro-worker.mjs',{type:'module'})}catch(e){kBroken(e);return}
+  const me=kw;kEP0=ep;
   kState='loading';kInfo();askPersist();
-  kw.onmessage=e=>{const m=e.data;
+  const failed=err=>{if(kw!==me)return;
+    if(ep==='webgpu'){console.warn('graphics chip voice failed, using processor',err);st.set('kEP','wasm');kRestart('wasm',false);return}
+    kBroken(err)};
+  kw.onmessage=e=>{if(kw!==me)return;const m=e.data;
     if(m.type==='progress'){if(!m.cached||kAfter)kDl(m.loaded,m.total,m.cached)}
-    else if(m.type==='ready'){kState='ready';kCached=true;kDl(-1);kInfo();const f=kAfter;kAfter=null;f&&f()}
-    else if(m.type==='error')kBroken(new Error(m.msg));
-    else if(m.type==='audio'){if(m.pcm&&m.pcm.length>12000&&m.ms){const r=m.ms/1000/(m.pcm.length/24000);kSpd=kN?kSpd*.7+r*.3:r;kN++;if(kN===3||kN%10===0)kInfo()}
+    else if(m.type==='ready'){
+      kHow={backend:m.backend,threads:m.threads,coi:m.coi,cores:m.cores};
+      if(m.ratio){if(ep==='wasm')kTrialW=m.ratio;
+        if(ep==='wasm'&&m.ratio>1.1&&('gpu' in navigator)){kRestart('webgpu',true,'Testing the faster way to make speech on this phone (one time)…');return}
+        if(ep==='webgpu'&&!(m.ratio<kTrialW*.85)){st.set('kEP','wasm');kSpd=kTrialW;kRestart('wasm',false);return}
+        kSpd=m.ratio;st.set('kSpd',kSpd);st.set('kEP',ep)}
+      st.set('kHow',kHow);
+      kState='ready';kCached=true;kDl(-1);kInfo();const f=kAfter;kAfter=null;f&&f()}
+    else if(m.type==='error')failed(new Error(m.msg));
+    else if(m.type==='audio'){if(m.pcm&&m.pcm.length>12000&&m.ms){const r=m.ms/1000/(m.pcm.length/24000);kSpd=kN||!kSpd?(kN?kSpd*.8+r*.2:r):kSpd*.5+r*.5;kN++;if(kN%5===0){kInfo();st.set('kSpd',kSpd)}}
       const w=kWait[m.id];delete kWait[m.id];w&&w(m)}};
-  kw.onerror=e=>{e.preventDefault&&e.preventDefault();kBroken(new Error(e.message||'worker'))};
-  kw.postMessage({type:'load'});
+  kw.onerror=e=>{e.preventDefault&&e.preventDefault();failed(new Error(e.message||'worker'))};
+  kw.postMessage({type:'load',ep,measure:!!measure});
+  if(kAfter||playing)kDl(0,0,true);
 }
+// swap the speech maker; anything waiting is asked for again from the new one
+function kRestart(ep,measure,msg){
+  try{kw&&kw.terminate()}catch(e){}kw=null;kState='off';
+  const w=kWait;kWait={};kGen.clear();Object.values(w).forEach(f=>f({error:'skipped'}));
+  kStart(ep,measure);
+  if(msg&&(kAfter||playing)){$('dl').hidden=false;$('dlBar').style.width='0';$('dlTxt').textContent=msg}
+}
+function kCancel(){kEp++;if(kw)kw.postMessage({type:'tok',tok:kEp})}
 function kBroken(err){
   if(kFail)return;kFail=true;kState='failed';try{kw&&kw.terminate()}catch(e){}kw=null;kDl(-1);kInfo();
   Object.values(kWait).forEach(f=>f({error:'broken'}));kWait={};kGen.clear();
@@ -510,30 +535,40 @@ function kBroken(err){
     const si=sentOf(Math.max(0,cur));halt();clearMarks();const i=si>=0?sents[si][0]:0;for(let k=0;k<i;k++)cls(k,'said',true);cur=i-1;speakFrom(i)}
 }
 // split the rest of the page into pieces the voice reads one at a time: a sentence, or part of a long one
-function kChunks(i){
-  const q=[];let si=sentOf(i);if(si<0)return q;
-  for(let first=true;si<sents.length;si++,first=false){
-    const [a,b]=sents[si];let c=null,start=true;
+function kChunks(i,p){
+  if(p===undefined)p=pi;const x=P[p],W=p===pi?words:x&&x.built?x.words:null,S=p===pi?sents:x&&x.built?x.sents:null;
+  const q=[];if(!W||!S||!W.length)return q;
+  let si=0;while(si<S.length&&S[si][1]<i)si++;if(si>=S.length)return q;
+  const n0=q.length;
+  for(let first=true;si<S.length;si++,first=false){
+    const [a,b]=S[si];let c=null,start=true;
     for(let k=first?Math.max(a,i):a;k<=b;k++){
-      if(!c)c={si,a:k,b:k,text:'',first:start,last:false},start=false;
-      c.text+=(c.text?' ':'')+words[k].t;c.b=k;
+      if(!c)c={p,si,a:k,b:k,text:'',first:start,last:false},start=false;
+      c.text+=(c.text?' ':'')+W[k].t;c.b=k;
       const L=c.text.length;
       const soft=q.length?110:50,hard=q.length?220:130;
-      if(k<b&&((L>soft&&/[,;:—–)]["'”’]?$/.test(words[k].t))||L>hard)){q.push(c);c=null}
+      if(k<b&&((L>soft&&/[,;:—–)]["'”’]?$/.test(W[k].t))||L>hard)){q.push(c);c=null}
     }
-    if(c)q.push(c);if(q.length)q[q.length-1].last=true;
+    if(c)q.push(c);if(q.length>n0)q[q.length-1].last=true;
   }
   return q;
 }
-function kKey(c){return [bookKey,pi,c.a,c.b,kVoice(),speed].join('|')}
+// add the next page's pieces once that page is ready, so speech for it is made before this page ends
+function kExtend(q){const l=q[q.length-1];if(!l||l.p!==pi||l.xt)return;const p=pi+1;
+  if(p>=total){l.xt=true;return}const x=P[p];if(!x||!x.built){if(typeof ensurePage==='function')ensurePage(p);return}
+  l.xt=true;for(const c of kChunks(0,p))q.push(c)}
+function kAheadSec(c){return c.text.length/(15*speed)}
+function kReadySec(q,n){let s=0;for(let k=n;k<q.length;k++){const g=kGen.get(kKey(q[k]));if(!g||!g.done||!g.res||!g.res.pcm)break;s+=g.res.pcm.length/24000}return s}
+function kKey(c){return [bookKey,c.p,c.a,c.b,kVoice(),speed].join('|')}
 function kFetch(c,my){
   const key=kKey(c);let p=kGen.get(key);
-  if(p&&(p.done||p.tok===my))return p;
+  if(p&&(p.done&&p.res||p.tok===kEp))return p;
   const id=++kReq;
   p=new Promise((res,rej)=>{kWait[id]=m=>m.error?rej(new Error(m.error)):res(m)});
-  p.tok=my;p.done=false;p.then(()=>{p.done=true},()=>{p.done=true;if(kGen.get(key)===p)kGen.delete(key)});
-  kGen.set(key,p);if(kGen.size>40)kGen.delete(kGen.keys().next().value);
-  kw.postMessage({type:'gen',id,text:c.text,voice:kVoice(),speed,tok:my});
+  p.tok=kEp;p.done=false;p.then(m=>{p.done=true;p.res=m},()=>{p.done=true;if(kGen.get(key)===p)kGen.delete(key)});
+  kGen.set(key,p);if(kGen.size>70)for(const [k,v] of kGen){if(v.done){kGen.delete(k);break}}
+  if(!kw)kStart();
+  kw.postMessage({type:'gen',id,text:c.text,voice:kVoice(),speed,tok:kEp});
   return p;
 }
 function wavBlob(f){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const S=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
@@ -550,28 +585,41 @@ function kTimes(pcm,c){
   const T=[];let acc=0;for(let k=0;k<w.length;k++){T.push(Math.max(0,(s+(e-s)*acc/tot)/24000-.04));acc+=w[k]+p[k]}
   return T}
 function kSilence(){keepAlive.onended=null;if(keepAlive.src!==SIL){keepAlive.loop=true;keepAlive.src=SIL}if(playing)audioOn()}
-function kStop(){kPaused=false;clearTimeout(kWT);if(kState==='ready')kDl(-1);kCur=null;cancelAnimationFrame(kRaf);if(kw)kw.postMessage({type:'tok',tok:token});kAfter=null;kSilence()}
+function kStop(){kPaused=false;clearTimeout(kWT);if(kState==='ready')kDl(-1);kCur=null;cancelAnimationFrame(kRaf);kAfter=null;kSilence()}
 function kTick(){cancelAnimationFrame(kRaf);const f=()=>{if(!kCur||kCur.my!==token)return;const t=keepAlive.currentTime,T=kCur.T;
     let k=0;while(k+1<T.length&&T[k+1]<=t)k++;mark(kCur.c.a+k);if(!keepAlive.paused)kRaf=requestAnimationFrame(f)};kRaf=requestAnimationFrame(f)}
 function kokoroFrom(i){
   const my=++token;kStop();
   if(kState!=='ready'){kStart();if(kFail)return;kAfter=()=>{if(my===token&&playing)kokoroFrom(i)};kDl(0,0,kCached);mark(i);return}
   const q=kChunks(i);if(!q.length){if(playing)nextPage(true);return}
-  kRun(my,q,0);
+  kFill=kSpd>1.05;kRun(my,q,0);
 }
+function kPill(t,f){$('dl').hidden=false;$('dlBar').style.width=Math.round((f||0)*100)+'%';$('dlTxt').textContent=t}
 async function kRun(my,q,n){
   if(my!==token)return;
-  if(n>=q.length){kCur=null;kSilence();save(words.length);if(playing)nextPage(true);return}
+  kExtend(q);
+  if(n>=q.length||q[n].p!==pi){kCur=null;kSilence();save(words.length);if(playing)nextPage(true);return}
   const c=q[n];
-  const p=kFetch(c,my);for(let k=1;k<=3;k++)if(q[n+k])kFetch(q[n+k],my);
+  const p=kFetch(c,my);
+  // keep the speech maker busy well ahead of the reader, into the next page too
+  for(let k=n+1,s=0;k<q.length&&s<KAHEAD;k++){kFetch(q[k],my);s+=kAheadSec(q[k])}
   if(c.first)lit(sents[c.si][0],sents[c.si][1],true);
   mark(c.a);
-  if(!p.done){kSilence();clearTimeout(kWT);kWT=setTimeout(()=>{if(my===token&&playing&&!p.done){$('dl').hidden=false;$('dlBar').style.width='0';$('dlTxt').textContent='Getting the next sentence ready…'}},1200)}
+  if(!p.done){kFill=kSpd>1.05;kSilence();clearTimeout(kWT);kWT=setTimeout(()=>{if(my===token&&playing&&!p.done)kPill(kFill?'Getting ahead so it can read without stopping…':'Getting the next sentence ready…',0)},1200)}
   const fin=()=>{for(let k=c.a;k<=c.b;k++)cls(k,'said',true);mark(c.b);
     if(c.last){lit(sents[c.si][0],sents[c.si][1],false);save(c.b+1)}};
   let r;try{r=await p}catch(e){if(my!==token||kFail)return;const m=String(e.message);
     if(m==='skipped'){kGen.delete(kKey(c));return kRun(my,q,n)}
     console.warn('voice skipped a piece:',m);fin();return kRun(my,q,n+1)}
+  // on a phone that makes speech slower than it reads, build up a stretch of speech first, so it then reads
+  // for a good while without stopping, instead of stopping after every sentence or two
+  if(kFill&&kSpd>1.05){const want=Math.min(30,Math.max(15,12*kSpd));
+    for(;;){if(my!==token)return;const have=kReadySec(q,n);
+      let k=n;while(k<q.length&&kGen.get(kKey(q[k]))&&kGen.get(kKey(q[k])).done)k++;
+      if(have>=want||k>=q.length||!kGen.get(kKey(q[k])))break;
+      clearTimeout(kWT);if(playing)kPill('Getting ahead so it can read without stopping…',have/want);
+      await kGen.get(kKey(q[k])).catch(()=>{})}}
+  kFill=false;
   clearTimeout(kWT);if(kState==='ready')kDl(-1);
   if(my!==token)return;
   if(!r.pcm||r.pcm.length<240){fin();return kRun(my,q,n+1)}
@@ -587,12 +635,12 @@ function kPlayClip(my,again){const pr=keepAlive.play();if(!pr||!pr.catch)return;
   pr.catch(e=>{if(my!==token||!playing||!kCur)return;
     if(!again){setTimeout(()=>{if(my===token&&playing&&kCur&&keepAlive.paused)kPlayClip(my,true)},350);return}
     console.warn('clip refused',e&&e.name);setPlaying(false);kPaused=true;toast('Tap play to keep reading.')})}
-function kPause(){kPaused=!!kCur;cancelAnimationFrame(kRaf);if(!kPaused){token++;kStop();lit(0,words.length-1,false);backToSentence()}}
+function kPause(){kPaused=!!kCur;cancelAnimationFrame(kRaf);if(!kPaused){token++;kStop();kCancel();lit(0,words.length-1,false);backToSentence()}}
 function setSex(x){const was=kSex();st.set('sex',x);$('sexF').setAttribute('aria-pressed',x!=='male');$('sexM').setAttribute('aria-pressed',x==='male');
   if(x===was||engine()!=='kokoro')return;
   const si=sentOf(Math.max(0,cur)),i=si>=0?sents[si][0]:0;
   if(playing)startAt(i);
-  else{token++;kStop();lit(0,words.length-1,false);backToSentence()}}
+  else{token++;kStop();kCancel();lit(0,words.length-1,false);backToSentence()}}
 $('sexF').onclick=()=>setSex('female');$('sexM').onclick=()=>setSex('male');
 $('sexF').setAttribute('aria-pressed',kSex()!=='male');$('sexM').setAttribute('aria-pressed',kSex()==='male');
 // if the voices were downloaded on an earlier visit, start them now so Play is quick
@@ -659,8 +707,8 @@ function pause(){setPlaying(false);
   if(engine()==='kokoro'){kPause();return}
   if(engine()==='claude'&&ttsState!=='idle'){tts.pause().catch(()=>{});return}
   token++;synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
-function stopAll(){token++;kStop();setPlaying(false);if(tts)tts.stop().catch(()=>{});synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
-function halt(){token++;kStop();if(tts&&ttsState!=='idle')tts.stop().catch(()=>{});synth&&synth.cancel()}
+function stopAll(){token++;kStop();kCancel();setPlaying(false);if(tts)tts.stop().catch(()=>{});synth&&synth.cancel();lit(0,words.length-1,false);backToSentence()}
+function halt(){token++;kStop();kCancel();if(tts&&ttsState!=='idle')tts.stop().catch(()=>{});synth&&synth.cancel()}
 function startAt(i){halt();clearMarks();for(let k=0;k<i;k++)cls(k,'said',true);cur=i-1;toast('');setPlaying(true);speakFrom(i)}
 function skip(dir){
   if(!words.length){goPage(pi+dir,playing);return}
